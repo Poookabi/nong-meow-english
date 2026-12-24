@@ -44,9 +44,3 @@ const Pwa = {
     return !bad && !(await this.info())?.left.length;
   },
 };
-
-// แผนฟรีของ Netlify ติดป้ายไว้มุมขวาล่าง (ห้ามซ่อน) เว้นที่ด้านล่างให้ป้าย ปุ่มของแอปจะได้ไม่ถูกทับ
-if (Pwa.on) {
-  const see = () => document.documentElement.classList.toggle('hosted', !!document.getElementById('nl-badge-frame'));
-  new MutationObserver(see).observe(document.body, { childList: true }); see();
-}
