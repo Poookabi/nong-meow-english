@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "น้องเหมียวเรียนอังกฤษ",
+  "short_name": "น้องเหมียว",
+  "description": "เกมเรียนภาษาอังกฤษสำหรับคนไทย ตั้งแต่ A1 ถึง C2",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12b0c8",
+  "theme_color": "#0b7f92",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
