@@ -41,11 +41,11 @@ convenience-store|retail|ค้าปลีก|The retail price is printed on th
 delivery-truck|shipment|สินค้าที่จัดส่ง|The shipment will arrive on Friday.|สินค้าที่จัดส่งจะมาถึงวันศุกร์
 package|warehouse|คลังสินค้า|The boxes are stored in the warehouse.|กล่องเหล่านั้นเก็บไว้ในคลังสินค้า
 card-file-box|inventory|สินค้าคงคลัง|We check our inventory every month.|เราตรวจสินค้าคงคลังทุกเดือน
-wrench|defective|ชำรุด|You can return any defective item for free.|คุณคืนสินค้าที่ชำรุดได้โดยไม่เสียค่าใช้จ่าย
+warning|defective|ชำรุด|You can return any defective item for free.|คุณคืนสินค้าที่ชำรุดได้โดยไม่เสียค่าใช้จ่าย
 hourglass-not-done|delay|ความล่าช้า|We apologize for the delay.|เราขออภัยในความล่าช้า
 factory|manufacture|ผลิต|They manufacture car parts in Rayong.|พวกเขาผลิตชิ้นส่วนรถยนต์ที่ระยอง
 shopping-cart|purchase|ซื้อ|You can purchase tickets online.|คุณซื้อตั๋วทางออนไลน์ได้
-wrench|maintenance|การบำรุงรักษา|The elevator is closed for maintenance.|ลิฟต์ปิดเพื่อบำรุงรักษา` },
+hammer-and-wrench|maintenance|การบำรุงรักษา|The elevator is closed for maintenance.|ลิฟต์ปิดเพื่อบำรุงรักษา` },
   { th: 'เดินทางธุรกิจ', en: 'Business travel', tip: 'fare คือค่าโดยสาร, fee คือค่าธรรมเนียม, fine คือค่าปรับ', words: `
 calendar|reservation|การจอง|I'd like to confirm my reservation.|ฉันขอยืนยันการจองค่ะ
 world-map|itinerary|กำหนดการเดินทาง|Your itinerary is attached to this email.|กำหนดการเดินทางของคุณแนบมากับอีเมลนี้
@@ -65,14 +65,14 @@ const rows = s => s.trim().split('\n').map(r => r.split('|'));
 const TOEIC = {
   // ฉาก: [ภาพ, ซ้าย %, ล่าง %, กว้าง %] / สีฟ้า / สีพื้น
   p1: [
-    { sky: '#cfe9f2', floor: '#c9b08a', scene: [['potted-plant', 6, 18, 18], ['woman-technologist', 32, 8, 38], ['spiral-calendar', 78, 50, 14]], o: ["She's working on a laptop.", "She's watering a plant.", "She's hanging up a calendar.", "She's leaving the office."], why: 'ผู้หญิงกำลังใช้แล็ปท็อป ต้นไม้และปฏิทินมีอยู่ในภาพ แต่เธอไม่ได้ทำอะไรกับมัน' },
-    { sky: '#bfe6f5', floor: '#8a979c', scene: [['deciduous-tree', 4, 26, 24], ['man-biking', 34, 10, 36], ['deciduous-tree', 76, 26, 20]], o: ["He's riding a bicycle.", "He's repairing a bicycle.", "He's getting off a bus.", "He's cutting down a tree."], why: 'riding คือกำลังขี่ ระวังตัวลวงที่ใช้คำว่า bicycle เหมือนกันแต่กริยาต่างกัน' },
-    { sky: '#d9eef3', floor: '#2f9fb5', scene: [['mountain', 4, 34, 30], ['man-rowing-boat', 34, 8, 40]], o: ["He's rowing a boat.", "He's swimming across a lake.", "A boat is being loaded onto a truck.", "People are standing on a bridge."], why: 'row a boat แปลว่าพายเรือ' },
-    { sky: '#cdeaf4', floor: '#9aa5a8', scene: [['house-with-garden', 4, 22, 38], ['delivery-truck', 50, 6, 40]], o: ['A truck is parked near a house.', 'A truck is crossing a bridge.', 'A house is being painted.', 'Some boxes are being carried inside.'], why: 'is being + ช่อง 3 แปลว่ากำลังถูกทำอยู่ตอนนั้น แต่ในภาพไม่มีใครทาสีหรือยกกล่อง' },
-    { sky: '#f3e6d0', floor: '#b98a5c', scene: [['window', 38, 50, 20], ['chair', 6, 10, 24], ['chair', 38, 10, 24], ['chair', 70, 10, 24]], o: ['Some chairs are unoccupied.', 'People are seated in a row.', 'A window is being cleaned.', 'A chair is being repaired.'], why: 'unoccupied แปลว่าไม่มีคนนั่ง เป็นคำที่พบบ่อยในภาพสถานที่ว่าง' },
-    { sky: '#f6dfe0', floor: '#d8c5b4', scene: [['man-getting-haircut', 30, 8, 40], ['mirror', 76, 40, 16]], o: ["He's having his hair cut.", "He's cleaning a mirror.", "He's washing his face.", "He's trying on a hat."], why: 'have his hair cut แปลว่าให้คนอื่นตัดผมให้' },
-    { sky: '#d5ecf6', floor: '#a7b0b3', scene: [['bus-stop', 4, 14, 22], ['person-standing', 26, 8, 24], ['bus', 58, 8, 36]], o: ['Someone is standing at a bus stop.', 'Passengers are boarding a train.', 'The bus is being washed.', 'Someone is driving a taxi.'], why: 'ที่ป้ายมีคนยืนอยู่ ส่วนตัวเลือกอื่นพูดถึงสิ่งที่ไม่มีในภาพ' },
-    { sky: '#e6efe2', floor: '#c4a57c', scene: [['woman-teacher', 30, 8, 42], ['books', 6, 14, 18]], o: ["She's standing in front of a board.", "She's cleaning a window.", 'A board is being taken down.', 'Students are leaving the room.'], why: 'in front of แปลว่าข้างหน้า' },
+    { img: 'laptop', o: ["She's working on a laptop.", "She's watering a plant.", "She's hanging up a calendar.", "She's leaving the office."], why: 'ผู้หญิงกำลังใช้แล็ปท็อป ต้นไม้และปฏิทินมีอยู่ในภาพ แต่เธอไม่ได้ทำอะไรกับมัน' },
+    { img: 'biker', o: ["He's riding a bicycle.", "He's repairing a bicycle.", "He's getting off a bus.", "He's cutting down a tree."], why: 'riding คือกำลังขี่ ระวังตัวลวงที่ใช้คำว่า bicycle เหมือนกันแต่กริยาต่างกัน' },
+    { img: 'rower', o: ["He's rowing a boat.", "He's swimming across a lake.", "A boat is being loaded onto a truck.", "People are standing on a bridge."], why: 'row a boat แปลว่าพายเรือ' },
+    { img: 'truck', o: ['A truck is parked near a house.', 'A truck is crossing a bridge.', 'A house is being painted.', 'Some boxes are being carried inside.'], why: 'is being + ช่อง 3 แปลว่ากำลังถูกทำอยู่ตอนนั้น แต่ในภาพไม่มีใครทาสีหรือยกกล่อง' },
+    { img: 'chairs', o: ['Some chairs are unoccupied.', 'People are seated in a row.', 'A window is being cleaned.', 'A chair is being repaired.'], why: 'unoccupied แปลว่าไม่มีคนนั่ง เป็นคำที่พบบ่อยในภาพสถานที่ว่าง' },
+    { img: 'barber', o: ["He's having his hair cut.", "He's cleaning a mirror.", "He's washing his face.", "He's trying on a hat."], why: 'have his hair cut แปลว่าให้คนอื่นตัดผมให้' },
+    { img: 'busstop', o: ['Someone is standing at a bus stop.', 'Passengers are boarding a train.', 'The bus is being washed.', 'Someone is driving a taxi.'], why: 'ที่ป้ายมีคนยืนอยู่ ส่วนตัวเลือกอื่นพูดถึงสิ่งที่ไม่มีในภาพ' },
+    { img: 'teacher', o: ["She's standing in front of a board.", "She's cleaning a window.", 'A board is being taken down.', 'Students are leaving the room.'], why: 'in front of แปลว่าข้างหน้า' },
   ],
   // คำถาม|คำตอบ|ลวง|ลวง|เหตุผล
   p2: rows(`

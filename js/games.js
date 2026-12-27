@@ -2,13 +2,20 @@
 const GAME = {
   cards: { name: 'บัตรคำ', art: 'joker', how: 'รู้จักคำใหม่ แล้วลองนึกเองก่อนดูคำตอบ' },
   pop: { name: 'ลูกโป่งคำศัพท์', art: 'balloon', how: 'ฟังแล้วแตะลูกโป่งให้ถูกคำ' },
-  match: { name: 'จับคู่ภาพ', art: 'puzzle-piece', how: 'เปิดแผ่นป้ายหาคำกับภาพที่ตรงกัน' },
+  match: { name: 'จับคู่ภาพ', art: 'framed-picture', how: 'เปิดแผ่นป้ายหาคำกับภาพที่ตรงกัน' },
   spell: { name: 'สะกดคำ', art: 'input-latin-letters', how: 'เรียงฟองตัวอักษรให้เป็นคำ' },
+  gram: { name: 'ไวยากรณ์', art: 'puzzle-piece', how: 'เติมคำในประโยค พร้อมเหตุผลทุกข้อ' },
+  talk: { name: 'ฝึกพูด', art: 'studio-microphone', how: 'ฟังแล้วพูดตาม อัดเสียงตัวเองมาเทียบได้' },
+  write: { name: 'แต่งประโยค', art: 'writing-hand', how: 'เขียนเองทั้งประโยค แล้วดูว่าตรงไหนควรแก้' },
   bridge: { name: 'สะพานประโยค', art: 'bridge-at-night', how: 'เรียงคำเป็นประโยค พาน้องเหมียวข้ามสะพาน' },
 };
 const speakBtn = (id, big) => `<button type="button" class="speak ${big ? 'big' : ''}" id="${id}" aria-label="ฟังเสียง">${pic('speaker-high-volume')}</button>`;
 const slowBtn = id => `<button type="button" class="slow" id="${id}">ฟังช้า ๆ</button>`;
 const mark = w => { const i = w.s.toLowerCase().indexOf(w.en.toLowerCase()); return i < 0 ? esc(w.s) : esc(w.s.slice(0, i)) + `<b>${esc(w.s.slice(i, i + w.en.length))}</b>` + esc(w.s.slice(i + w.en.length)); };
+// ฉากในเกม เรนเดอร์ด้วย tools/render-games.py จอแคบกับจอกว้างใช้คนละภาพ
+const layer = n => `<picture><source media="(min-width:561px),(max-height:740px)" srcset="img/gm-${n}-w.webp"><img class="layer" src="img/gm-${n}-n.webp" alt=""></picture>`;
+// คำที่ขึ้นต้นด้วยตัวใหญ่เสมอ ไม่ว่าอยู่ตรงไหนของประโยค
+const NAME = /^(I|Mr|Mrs|Ms|Dr|Dad|Mum|Mom|Grandma|Thais?|Thailand|Songkran|Loy|Ben|Ton|Nan|Lee|Mali|Bangkok|Tokyo|London|Christmas|Asia|Africa|Europe|America|Australia|England|Britain|France|Germany|Italy|Spain|Russia|China|Japan|Korea|India|Canada|Vietnam|Laos|(Engl|Brit|Span|Turk|Ir)ish|(Asi|Europe|Americ|Afric|Australi|Itali|Germ|Russi|Kore|Indi|Canadi)an|(Japan|Chin|Vietnam)ese|French|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|January|February|April|June|July|August|September|October|November|December)(['’]\w+)?[.,]?$/;
 const grade = (miss, a, b) => miss <= a ? 3 : miss <= b ? 2 : 1;
 
 const Games = {
@@ -126,7 +133,7 @@ const Games = {
       const four = shuffle([w, ...shuffle(words.filter(x => x !== w)).slice(0, 3)]);
       const delay = shuffle([0, 1, 2, 3]);
       sky.innerHTML = four.map((o, k) => `<button type="button" class="bal c${(k + i) % 4}" style="--x:${k * 25}%;--d:${-1.6 - delay[k] * 1.5}s;--rest:${[14, 38, 20, 44][k]}%" data-id="${o.id}">
-        <span class="skin">${pic(o.art)}</span><svg class="str" viewBox="0 0 10 40" aria-hidden="true"><path d="M5 0q-6 10 0 20t0 20" fill="none" stroke="#fff" stroke-width="1.6"/></svg><span class="tag">${esc(o.th)}</span></button>`).join('');
+        <span class="skin">${pic(o.art)}</span><span class="tag">${esc(o.th)}</span></button>`).join('');
       Voice.say(w);
     };
     sky.onclick = async e => {
@@ -209,15 +216,87 @@ const Games = {
       await Voice.say(w); await wait(350); next();
     };
     bubs.onclick = e => hit(e.target.closest('.bub'));
-    api.keys(e => { if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey) { const free = $$('.bub:not(.used)', bubs), k = e.key.toLowerCase(); hit(free.find(b => b.textContent === k)); } });
+    api.keys(e => { if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey) { const free = $$('.bub:not(.used)', bubs), k = e.key.toLowerCase(); hit(free.find(b => b.textContent.toLowerCase() === k)); } });
     next();
+  },
+
+  /* ---- ไวยากรณ์: เติมคำ ตอบผิดจะได้เหตุผลแล้ววนกลับมาให้ลองใหม่ ---- */
+  gram(stage, words, api) {
+    const set = shuffle(GRAM[words[0].id.replace(/-\d+$/, '')]), queue = [...set]; let ok = 0, miss = 0;
+    stage.className = 'g-gram';
+    const next = () => {
+      if (!api.alive()) return;
+      if (!queue.length) return api.done({ stars: grade(miss, 0, 2), line: miss ? `ตอบพลาด ${miss} ครั้ง` : 'ถูกหมดทุกข้อ' });
+      const q = queue[0], w = BY_ID[q.w], [a, b] = gramCut(w.s, q.a), up = q.a[0] === q.a[0].toUpperCase() && !a;
+      const show = o => up ? o[0].toUpperCase() + o.slice(1) : o;
+      stage.innerHTML = `<div class="q"><p class="ask0">เติมคำในช่องว่าง</p>${pic(w.art, 'hero')}<p class="sent">${esc(a)}<u></u>${esc(b)}</p><p class="sth">${esc(w.sth)}</p></div>
+        <div class="opts one">${shuffle(q.o).map(o => `<button type="button" class="opt eng" data-o="${esc(o)}">${esc(show(o))}</button>`).join('')}</div><div class="say" id="say" role="status" hidden></div><button type="button" class="btn wide" id="nx" hidden>ไปต่อ</button>`;
+      $('.opts', stage).onclick = e => {
+        const c = e.target.closest('.opt'); if (!c || c.disabled) return;
+        const good = c.dataset.o === q.a;
+        $$('.opt', stage).forEach(x => { x.disabled = true; if (x.dataset.o === q.a) x.classList.add('right'); });
+        $('u', stage).textContent = q.a; queue.shift();
+        if (good) { ok++; Sfx.good(); Fx.at(c, 14, undefined, 5); } else { miss++; queue.push(q); c.classList.add('wrong'); Sfx.bad(); shake(c); }
+        api.progress(ok / set.length); Voice.say(w, 's');
+        const s = $('#say', stage); s.hidden = false; s.className = 'say' + (good ? ' good' : '');
+        s.innerHTML = `<b>${good ? 'ถูกต้อง' : `คำตอบคือ <span class="eng">${esc(show(q.a))}</span>`}</b><p>${esc(q.why)}</p>${good ? '' : '<small>เดี๋ยวข้อนี้จะกลับมาให้ลองอีกครั้ง</small>'}`;
+        const n = $('#nx', stage); n.hidden = false; n.onclick = next; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+      };
+    };
+    next();
+  },
+
+  /* ---- ฝึกพูด: ฟัง พูดตาม แล้วฟังเสียงตัวเองเทียบ (เสียงอยู่ในเครื่อง ไม่ส่งไปไหน และหายเมื่อออก) ---- */
+  talk(stage, words, api) {
+    const list = shuffle(words).slice(0, 4), mine = new Audio(); let i = 0, again = 0, rec = null, stream = null, url = '', timer = 0, seq = 0, off = !(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    const MIC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM5.500 11a6.500 6.500 0 0013 0M12 17.500V21"/></svg>', STOP = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>';
+    stage.className = 'g-talk';
+    const drop = () => { if (url) URL.revokeObjectURL(url); url = ''; mine.pause(); };
+    const hush = () => { seq++; clearTimeout(timer); if (rec?.state === 'recording') { rec.onstop = null; rec.stop(); } rec = null; stream?.getTracks().forEach(t => t.stop()); stream = null; Music.duck(false); };
+    api.quit(() => { hush(); drop(); });
+    const step = () => {
+      hush(); drop();
+      if (i >= list.length) return api.done({ stars: grade(again, 1, 4), line: `พูดครบ ${list.length} ประโยค` });
+      const w = list[i];
+      stage.innerHTML = `<div class="q"><p class="ask0">ประโยคที่ ${i + 1} จาก ${list.length}</p>${pic(w.art, 'hero')}<p class="sent">${mark(w)}</p><p class="sth">${esc(w.sth)}</p><div class="aud">${speakBtn('s1')}<span class="hint">ฟังตัวอย่าง</span>${slowBtn('s2')}</div></div>
+        <button type="button" class="mic" id="mic" aria-label="เริ่มพูด">${MIC}</button><p class="mt" id="mt" role="status">${off ? 'แตะแล้วพูดตามออกเสียงดัง ๆ' : 'แตะแล้วพูดตาม'}</p><div class="aud" id="cmp" hidden><button type="button" class="slow" id="me">ฟังเสียงฉัน</button><button type="button" class="slow" id="ex">เทียบกับตัวอย่าง</button></div>
+        <div class="two" id="rt" hidden><button type="button" class="btn ghost" id="no">ขอลองอีกครั้ง</button><button type="button" class="btn" id="ok">พูดได้แล้ว</button></div>`;
+      const mic = $('#mic', stage), mt = $('#mt', stage), hear = slow => { mine.pause(); Voice.say(w, 's', slow); };
+      $('#s1', stage).onclick = () => hear(); $('#s2', stage).onclick = () => hear(true); $('#ex', stage).onclick = () => hear(); $('#me', stage).onclick = () => { Voice.stop(); mine.currentTime = 0; mine.play().catch(() => {}); };
+      const over = text => { mic.classList.remove('rec'); mic.innerHTML = MIC; mic.setAttribute('aria-label', 'พูดใหม่'); mt.textContent = text; $('#rt', stage).hidden = false; $('#rt', stage).scrollIntoView({ block: 'nearest' }); };
+      const live = text => { mic.classList.add('rec'); mic.innerHTML = STOP; mic.setAttribute('aria-label', 'พูดจบแล้ว'); mt.textContent = text; };
+      let busy = false;
+      mic.onclick = async () => {
+        if (busy) return;
+        if (mic.classList.contains('rec')) { clearTimeout(timer); if (rec) rec.stop(); else over('รู้สึกว่าพูดได้แค่ไหน'); return; }
+        const me = ++seq; Voice.stop(); drop(); $('#cmp', stage).hidden = $('#rt', stage).hidden = true;
+        if (!off) {
+          busy = true;
+          try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { off = true; }
+          busy = false;
+          if (me !== seq || !api.alive()) { stream?.getTracks().forEach(t => t.stop()); return; }
+        }
+        Music.duck(true);
+        if (off) { live('พูดได้เลย (เครื่องนี้อัดเสียงไม่ได้ พูดตามอย่างเดียว)'); timer = setTimeout(() => over('รู้สึกว่าพูดได้แค่ไหน'), 6000); return; }
+        const bits = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && bits.push(e.data);
+        rec.onstop = () => {
+          const type = rec.mimeType; stream.getTracks().forEach(t => t.stop()); stream = rec = null; Music.duck(false); if (!api.alive()) return;
+          url = URL.createObjectURL(new Blob(bits, { type })); mine.src = url; $('#cmp', stage).hidden = false; over('ฟังเสียงตัวเองเทียบกับตัวอย่าง'); mine.play().catch(() => {});
+        };
+        rec.start(); live('กำลังอัด แตะอีกครั้งเมื่อพูดจบ'); timer = setTimeout(() => rec?.state === 'recording' && rec.stop(), 12000);
+      };
+      $('#no', stage).onclick = () => { again++; mic.click(); };
+      $('#ok', stage).onclick = () => { i++; Sfx.good(); api.progress(i / list.length); step(); };
+      Voice.say(w, 's');
+    };
+    step();
   },
 
   /* ---- สะพานประโยค ---- */
   bridge(stage, words, api) {
     const list = shuffle(words).slice(0, 5); let i = -1, miss = 0, w, want, at, lock;
     stage.className = 'g-bridge';
-    stage.innerHTML = `<div class="gorge" id="gorge"><div class="cliff l"></div><div class="cliff r">${pic('evergreen-tree')}</div><div class="water"></div><div class="planks" id="planks"></div><div class="walker" id="walker">${mascot()}</div></div>
+    stage.innerHTML = `<div class="gorge" id="gorge">${layer('gorge')}<div class="planks" id="planks"></div><div class="walker" id="walker">${mascot('', 'explorer')}</div>${layer('rope')}</div>
       <div class="job"><p class="sth" id="mean"></p><p class="line" id="line" aria-live="polite"></p><div class="chips" id="chips"></div></div>
       <div class="aud">${speakBtn('s1')}<span class="hint">ติดตรงไหน กดฟังประโยคได้</span>${slowBtn('s2')}</div>`;
     $('#s1', stage).onclick = () => Voice.say(w, 's'); $('#s2', stage).onclick = () => Voice.say(w, 's', true);
@@ -230,7 +309,7 @@ const Games = {
       if (++i >= list.length) return api.done({ stars: grade(miss, 2, 6), line: miss ? `วางผิด ${miss} ครั้ง` : 'สะพานแข็งแรงทุกแผ่น' });
       w = list[i]; at = 0; lock = false;
       want = w.s.replace(/[.!?]$/, '').split(' ');
-      if (!w.id.startsWith('a1') && !/^(I\b|Mr|Ms)/.test(want[0])) want[0] = want[0][0].toLowerCase() + want[0].slice(1);
+      if (!/^(ev-)?a1/.test(w.id) && !NAME.test(want[0])) want[0] = want[0][0].toLowerCase() + want[0].slice(1);
       $('#mean', stage).textContent = w.sth; line.textContent = ''; line.className = 'line';
       planks.innerHTML = want.map(() => '<i></i>').join('');
       let mix = shuffle(want); for (let n = 0; n < 5 && mix.join() === want.join(); n++) mix = shuffle(want);
@@ -260,10 +339,10 @@ const Games = {
     for (let k = 0; qs.length < QUIZ; k++) { const w = pool[k]; let t = ['listen', 'gap', 'pic'][qs.length % 3]; if (t === 'gap' && !gapOf(w)) t = 'pic'; qs.push([t, w]); }
     let i = -1, score = 0, w;
     stage.className = 'g-boss';
-    stage.innerHTML = `<div class="climb" id="climb"><div class="hill"></div><span class="flag" style="bottom:${PASS / QUIZ * 74 + 6}%">ผ่านที่ ${PASS} ข้อ</span><div class="ship" id="ship"><svg viewBox="0 0 100 74" aria-hidden="true"><path d="M50 2c30 0 46 19 46 38 0 16-20 26-30 34H34C24 66 4 56 4 40 4 21 20 2 50 2z" fill="#ef4f3c"/><path d="M50 2c12 0 18 19 18 38 0 16-6 26-9 34H41c-3-8-9-18-9-34C32 21 38 2 50 2z" fill="#ffd24a"/><path d="M4 40c0 16 20 26 30 34h7C30 66 16 56 14 34 9 34 4 36 4 40z" fill="#c93625"/></svg><div class="ropes"></div><div class="rider">${mascot()}</div><div class="basket"></div></div></div>
+    stage.innerHTML = `<div class="climb" id="climb"><span class="flag" style="--p:${PASS / QUIZ}">ผ่านที่ ${PASS} ข้อ</span><div class="ship" id="ship"><img src="img/gm-ship.webp" alt=""><div class="rider">${mascot('', 'pilot')}</div><img src="img/gm-ship-front.webp" alt=""></div></div>
       <div class="quiz"><div class="q" id="q" aria-live="polite"></div><div class="opts" id="opts"></div><button type="button" class="btn" id="nx" hidden>ข้อต่อไป</button></div>`;
     const ship = $('#ship', stage), q = $('#q', stage), opts = $('#opts', stage), nx = $('#nx', stage);
-    const rise = () => ship.style.bottom = score / QUIZ * 74 + '%';
+    const rise = () => ship.style.setProperty('--p', score / QUIZ);
     const next = () => {
       if (!api.alive()) return; nx.hidden = true;
       if (++i >= QUIZ) return api.done({ score, stars: score >= 14 ? 3 : score >= PASS ? 2 : score >= 8 ? 1 : 0, line: `ตอบถูก ${score} จาก ${QUIZ} ข้อ` });

@@ -10,6 +10,12 @@ const pic = (name, cls = '') => {
   const n = ART[name] ?? 0, i = n % 64;
   return `<b-pic class="pic ${cls}" aria-hidden="true" style="background-image:url(img/a${n >> 6}.webp);background-position:${(i % 8) / 0.07}% ${(i >> 3) / 0.07}%"></b-pic>`;
 };
+// ไอคอนเส้น ใช้คู่กับปุ่ม
+const LINE = { fit: '<path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', next: '<path d="M9 5l7 7-7 7"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', send: '<path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5"/>', say: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/>', chat: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${LINE[n]}</svg>`;
 const starRow = n => `<span class="stars" role="img" aria-label="${n} จาก 3 ดาว">${[1, 2, 3].map(i => pic('star', i <= n ? 'on' : '')).join('')}</span>`;
 // anim: เล่นอนิเมชั่นแล้วรอจนจบ ข้ามทันทีถ้าผู้ใช้ปิดการเคลื่อนไหว
 const anim = (el, frames, opt) => {
@@ -20,7 +26,7 @@ const anim = (el, frames, opt) => {
 };
 const shake = el => anim(el, { transform: ['translateX(0)', 'translateX(-8px)', 'translateX(8px)', 'translateX(-5px)', 'translateX(0)'] }, 320);
 
-const WORDS = [...LEVELS, TC].flatMap(L => L.lessons.flatMap(l => l.words)).concat(CHAPTERS.flatMap(c => c.words));
+const WORDS = [...LEVELS, TC].flatMap(L => L.lessons).concat(EV_SETS).flatMap(l => l.words).concat(CHAPTERS.flatMap(c => c.words));
 const BY_ID = Object.fromEntries(WORDS.map(w => [w.id, w]));
 const LESSONS = LEVELS.flatMap(L => L.lessons);
 
@@ -33,7 +39,8 @@ const Voice = {
   load(lesson) {
     return this.packs[lesson] ||= new Promise(r => {
       const s = document.createElement('script');
-      s.src = `audio/${lesson}.js`; s.onload = () => r(true);
+      s.src = `audio/${(typeof AUDIO_PACK === 'object' && AUDIO_PACK[lesson]) || lesson}.js`; // หน้าทดลองรวมหลายชุดไว้ในไฟล์เดียว (tools/build-page.mjs)
+      s.onload = () => r(true);
       s.onerror = () => { delete this.packs[lesson]; s.remove(); r(false); };
       document.head.append(s);
     });
@@ -176,7 +183,7 @@ const ACTS = ['cards', 'pop', 'match', 'spell', 'bridge'];
 const NEED = 6;              // ดาวที่ต้องได้เพื่อเปิดบทถัดไป (เต็ม 15)
 const PASS = 12, QUIZ = 15;  // เกณฑ์ผ่านด่านทดสอบ
 const today = () => Mem.dayOf(Date.now());
-const blank = (epoch = 0) => ({ epoch, les: {}, boss: {}, w: {}, days: {}, place: { start: -1, open: 0, right: 0, asked: 0, ts: 0, hist: [] }, tc: { tests: [], parts: {} }, nv: {}, nvAt: null, set: { goal: 50, sfx: true, bgm: 1, ts: 0 } });
+const blank = (epoch = 0) => ({ epoch, les: {}, boss: {}, w: {}, days: {}, place: { start: -1, open: 0, right: 0, asked: 0, ts: 0, hist: [] }, tc: { tests: [], parts: {} }, nv: {}, nvAt: null, gl: {}, set: { goal: 50, sfx: true, bgm: 1, ts: 0 } });
 
 // รวมความก้าวหน้าจากสองแหล่งโดยไม่ให้อะไรหาย: ดาวเอาค่ามาก, คำเอาครั้งล่าสุด
 // epoch เพิ่มเมื่อผู้ใช้กดเริ่มใหม่ ฝั่งที่ใหม่กว่าจะแทนทั้งชุด
@@ -194,6 +201,7 @@ function merge(a, b) {
   o.place.hist = Object.values(past).sort((x, y) => x.ts - y.ts).slice(-10);
   // นิยาย: ดาวต่อตอนเอาค่ามาก ที่คั่นหน้าเอาครั้งล่าสุด
   o.nv = max(a.nv, b.nv); o.nvAt = (b.nvAt?.ts || 0) > (a.nvAt?.ts || 0) ? b.nvAt : a.nvAt;
+  o.gl = max(a.gl, b.gl); // ดาวบทเรียนไวยากรณ์
   const tests = {}; for (const t of [...a.tc.tests, ...b.tc.tests]) tests[t.ts] = t;
   o.tc.tests = Object.values(tests).sort((x, y) => x.ts - y.ts).slice(-12);
   o.tc.parts = { ...a.tc.parts }; for (const k in b.tc.parts) if (!(o.tc.parts[k]?.[2] >= b.tc.parts[k][2])) o.tc.parts[k] = [...b.tc.parts[k]];
@@ -205,6 +213,20 @@ const stable = v => v && typeof v === 'object' && !Array.isArray(v)
 
 let S = (() => { try { return merge(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { return blank(); } })();
 
+// ในบัญชี Claude เก็บได้เอกสารละไม่เกิน 256 KB จึงย่อบันทึกคำก่อนส่ง (เรียนครบทุกคำเหลือราวครึ่งเดียว) และอ่านแบบเดิมได้ด้วย
+// wz: { บท: "เลขคำ.ขั้น.นัด-แก้.แก้.คงทน.ยาก.ครั้ง.แก้-ทวน" } เวลาเป็นฐาน 36
+const Pack = {
+  zip(s) {
+    const { w, ...o } = s, wz = {}, t = n => n.toString(36);
+    for (const id in w) { const r = w[id], [, les, n] = /^(.*)-(\d+)$/.exec(id) || []; if (!les) continue; (wz[les] ||= []).push(r.length < 7 ? [n, ...r].join('_') : [n, r[0], t(r[1] - r[2]), t(r[2]), r[3], r[4], r[5], t(r[2] - r[6])].join('_')); }
+    for (const k in wz) wz[k] = wz[k].join(' '); return { ...o, w: {}, wz };
+  },
+  open(d) {
+    const { wz, ...o } = d; if (!wz) return o; const w = { ...o.w }, t = x => parseInt(x, 36);
+    for (const k in wz) for (const x of wz[k].split(' ')) { const [n, ...r] = x.split('_'); w[`${k}-${n}`] ||= r.length < 7 ? r.map(Number) : [+r[0], t(r[2]) + t(r[1]), t(r[2]), +r[3], +r[4], +r[5], t(r[2]) - t(r[6])]; }
+    return { ...o, w };
+  },
+};
 const Store = {
   where: 'local', doc: null, cloud: null, timer: 0, busy: false,
   save() {
@@ -221,7 +243,7 @@ const Store = {
       const doc = db.doc(`data/users/${id}/progress`);
       doc.onSnapshot(snap => {
         if (!snap.exists && snap.metadata?.fromCache) return;
-        const data = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : blank();
+        const data = snap.exists ? Pack.open(JSON.parse(JSON.stringify(snap.data()))) : blank();
         if (!snap.metadata?.fromCache) { this.cloud = data; this.doc = doc; this.where = 'cloud'; }
         const next = merge(S, data), changed = stable(next) !== stable(S);
         S = next; if (changed) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
@@ -233,7 +255,7 @@ const Store = {
     if (!this.doc || this.busy || stable(merge(this.cloud, S)) === stable({ ...blank(), ...this.cloud })) return;
     this.busy = true;
     const sent = merge(this.cloud, S);
-    try { await this.doc.set(sent); this.cloud = sent; this.where = 'cloud'; }
+    try { await this.doc.set(Pack.zip(sent)); this.cloud = sent; this.where = 'cloud'; }
     catch { this.where = 'local'; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 30000); }
     this.busy = false;
     if (this.where === 'cloud' && stable(merge(this.cloud, S)) !== stable(this.cloud)) this.save();
@@ -245,7 +267,9 @@ const P = {
   xp: () => Object.values(S.days).reduce((a, b) => a + b, 0),
   todayXp: () => S.days[today()] || 0,
   streak() { let d = today(), n = 0; if (!S.days[d]) d--; while (S.days[d]) n++, d--; return n; },
-  stars: id => ACTS.reduce((n, a) => n + (S.les[id]?.[a] || 0), 0),
+  best() { let top = 0, n = 0, was = 0; for (const d of Object.keys(S.days).filter(k => S.days[k]).map(Number).sort((a, b) => a - b)) { n = d === was + 1 ? n + 1 : 1; was = d; top = Math.max(top, n); } return top; }, // ต่อเนื่องนานสุดที่เคยทำได้
+  // ไวยากรณ์ ฝึกพูด และแต่งประโยคช่วยเติมดาวได้ แต่เต็มบทยังเป็น 15 ดาวของเดิมจึงไม่เปลี่ยน
+  stars: id => Math.min(15, [...ACTS, 'gram', 'talk', 'write'].reduce((n, a) => n + (S.les[id]?.[a] || 0), 0)),
   setStars(id, act, n) { const l = S.les[id] ||= {}; const up = n > (l[act] || 0); if (up) l[act] = n; Store.save(); return up; },
   passed: i => LEVELS.some((L, j) => j >= i && (S.boss[L.id] || 0) >= PASS),
   levelOpen: i => i <= S.place.open || P.passed(i - 1),

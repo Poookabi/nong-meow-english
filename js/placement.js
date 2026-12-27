@@ -18,7 +18,7 @@ const hardBars = (i, dark) => `<span class="hard ${dark ? 'dk' : ''}" role="img"
 const SKILLS = [
   { k: 'v', th: 'คำศัพท์', art: 'books', how: 'เลือกคำที่เติมแล้วประโยคสมบูรณ์ หรือเลือกความหมายของคำ' },
   { k: 'g', th: 'ไวยากรณ์', art: 'puzzle-piece', how: 'เลือกคำที่ทำให้ประโยคถูกหลัก' },
-  { k: 'l', th: 'การฟัง', art: 'headphone', how: 'เปิดเสียงให้พร้อม ฟังได้ข้อละ 2 ครั้ง แล้วตอบเป็นภาษาไทย' },
+  { k: 'l', th: 'การฟัง', art: 'headphone', how: 'เปิดเสียงให้พร้อม ฟังได้ข้อละ 2 ครั้ง คำถามเป็นภาษาอังกฤษ กดดูเป็นภาษาไทยได้' },
   { k: 'r', th: 'การอ่าน', art: 'open-book', how: 'อ่านข้อความสั้น ๆ แล้วตอบคำถาม ไม่จับเวลา' },
 ];
 const Cat = {
@@ -60,10 +60,10 @@ const Cat = {
       const w = BY_ID[id.slice(2)], others = shuffle(LEVELS[i].lessons.flatMap(l => l.words).filter(x => x !== w && x.th !== w.th)).slice(0, 3);
       return { id, k, i, ask: 'คำนี้แปลว่าอะไร', en: w.en, opts: [w.th, ...others.map(x => x.th)] };
     }
-    const r = PT[k][L][a];
-    if (k === 'l') return { id, k, i, say: r[0], ask: r[1], opts: r.slice(2) };
-    if (k === 'r') return { id, k, i, read: r[0], ask: r[1], opts: r.slice(2) };
-    return { id, k, i, gap: r[0], ask: k === 'v' ? 'เลือกคำที่เหมาะที่สุด' : 'เลือกคำที่ถูกหลักไวยากรณ์', opts: r.slice(1) };
+    const r = PT[k][L][a], th = PT_TH[k][L][a];
+    if (k === 'l') return { id, k, i, say: r[0], ask: r[1], opts: r.slice(2), th };
+    if (k === 'r') return { id, k, i, read: r[0], ask: r[1], opts: r.slice(2), th };
+    return { id, k, i, gap: r[0], ask: k === 'v' ? 'เลือกคำที่เหมาะที่สุด' : 'เลือกคำที่ถูกหลักไวยากรณ์', opts: r.slice(1), th };
   },
 };
 
@@ -77,13 +77,18 @@ const Draft = {
 // แถบระดับรายทักษะ
 const skillBars = skills => `<div class="skb">${SKILLS.map((s, n) => { const t = skills[n], i = t === null ? -1 : Cat.level(t); return `<div><span>${s.th}</span><i class="rail6"><b style="width:${t === null ? 0 : Cat.pos(t)}%;background:${i < 0 ? '#8fb9c0' : GUIDE[LEVELS[i].id].color}"></b></i><strong>${t === null ? 'ไม่ได้วัด' : i < 0 ? 'ก่อน A1' : LEVELS[i].code}</strong></div>`; }).join('')}<div class="ax" aria-hidden="true"><span></span><i>${['', ...LEVELS.map(L => L.code)].map(c => `<u>${c}</u>`).join('')}</i><strong></strong></div></div>`;
 
+// คำแปลไทยซ่อนไว้ใต้ภาษาอังกฤษ กดปุ่มจึงเห็น ใช้ทั้งในข้อสอบการฟังและหน้าเฉลย
+const thai = t => t ? `<small class="thx" lang="th">${esc(t)}</small>` : '';
+const thaiBtn = () => '<button type="button" class="slow thb" aria-pressed="false">ดูภาษาไทย</button>';
+const thaiTap = (e, box) => { const b = e.target.closest('.thb'); if (!b) return false; const on = box.classList.toggle('th-on'); b.setAttribute('aria-pressed', on); b.textContent = on ? 'ซ่อนภาษาไทย' : 'ดูภาษาไทย'; Sfx.tap(); return true; };
+
 /* ---------- ตัวแบบทดสอบ ----------
    per = จำนวนข้อต่อทักษะ (ละเอียด 10, เร็ว 4) */
 Games.place = (stage, opt, api) => {
   const { per, seen = [] } = opt, log = opt.log || [], skip = opt.skip || []; let cur, pick = null, plays = 0, sec = -1, lv = 1;
   const total = () => per * (SKILLS.length - skip.length);
   stage.className = 'g-place';
-  stage.innerHTML = `<div class="stairs" id="stairs" aria-hidden="true">${LEVELS.map((L, i) => `<div style="height:${25 + i * 9}%;background:${GUIDE[L.id].color}"><b>${L.code}</b></div>`).join('')}<div class="climber">${mascot('idle')}</div></div><div class="ptq" id="ptq"></div>`;
+  stage.innerHTML = `<div class="stairs" id="stairs" aria-hidden="true">${LEVELS.map((L, i) => `<div style="height:${25 + i * 9}%;border-image-source:url(img/gm-step-${i + 1}.webp)"><b>${L.code}</b></div>`).join('')}<div class="climber">${mascot('idle', 'scholar')}</div></div><div class="ptq" id="ptq"></div>`;
   const box = $('#ptq', stage), climber = $('.climber', stage);
   const stand = () => { climber.style.left = (lv + .5) * 100 / LEVELS.length + '%'; climber.style.bottom = 25 + lv * 9 + '%'; };
   const next = () => {
@@ -109,19 +114,20 @@ Games.place = (stage, opt, api) => {
     if (cur !== it || !b.isConnected) return; b.disabled = plays >= 2; note.textContent = plays >= 2 ? 'ฟังครบ 2 ครั้งแล้ว' : 'ฟังได้อีก 1 ครั้ง';
   };
   const ask = it => {
-    cur = it; pick = null; plays = 0; stage.classList.toggle('read', !!it.read); stage.scrollTop = 0;
+    cur = it; pick = null; plays = 0; box.classList.remove('th-on'); stage.classList.toggle('read', !!it.read); stage.scrollTop = 0;
     box.innerHTML = `<p class="n">${SKILLS[sec].th} · ข้อ ${log.length + 1} จาก ${total()}</p>
       ${it.read ? `<article class="paper"><p>${esc(it.read)}</p></article>` : it.say ? `<div class="aud lis">${speakBtn('s1', 1)}<span id="lst" role="status"></span></div>` : ''}
-      <div class="ask1" id="ask1"><p class="${it.read ? 'tqq' : ''}">${esc(it.ask)}</p>${it.gap ? `<p class="sent">${esc(it.gap).replace('___', '<u></u>')}</p>` : it.en ? `<p class="en">${esc(it.en)}</p>` : ''}</div>
-      <div class="opts ${it.read || it.say ? 'one' : ''}" id="opts">${shuffle(it.opts).map(o => `<button type="button" class="opt ${it.say || it.en ? '' : 'eng'}" aria-pressed="false">${esc(o)}</button>`).join('')}</div>
-      <button type="button" class="slow wide" id="pt-next">ไม่แน่ใจ ข้ามข้อนี้</button>`;
+      <div class="ask1" id="ask1"><p class="${it.read || it.say ? 'tqq' : ''}">${esc(it.ask)}</p>${it.say ? thai(it.th[1]) : ''}${it.gap ? `<p class="sent">${esc(it.gap).replace('___', '<u></u>')}</p>` : it.en ? `<p class="en">${esc(it.en)}</p>` : ''}</div>
+      <div class="opts ${it.read || it.say ? 'one' : ''}" id="opts">${shuffle(it.opts).map(o => `<button type="button" class="opt ${it.en ? '' : 'eng'}" data-o="${it.opts.indexOf(o)}" aria-pressed="false">${it.say ? `<span>${esc(o)}${thai(it.th[2 + it.opts.indexOf(o)])}</span>` : esc(o)}</button>`).join('')}</div>
+      ${it.say ? thaiBtn() : ''}<button type="button" class="slow wide" id="pt-next">ไม่แน่ใจ ข้ามข้อนี้</button>`;
     anim($('#ask1', box), { opacity: [0, 1], transform: ['translateY(10px)', 'none'] }, 200);
     if (it.say) { $('#s1', box).onclick = hear; hear(); }
   };
   // ไม่เฉลยระหว่างสอบ และเปลี่ยนคำตอบได้ก่อนกดไปต่อ
   box.onclick = e => {
+    if (thaiTap(e, box)) return;
     const b = e.target.closest('.opt'), n = $('#pt-next', box);
-    if (b) { pick = b.textContent; Sfx.tap(); $$('.opt', box).forEach(x => { x.classList.toggle('pick', x === b); x.setAttribute('aria-pressed', x === b); }); n.className = 'btn wide'; n.textContent = 'ข้อต่อไป'; }
+    if (b) { pick = cur.opts[b.dataset.o]; Sfx.tap(); $$('.opt', box).forEach(x => { x.classList.toggle('pick', x === b); x.setAttribute('aria-pressed', x === b); }); n.className = 'btn wide'; n.textContent = 'ข้อต่อไป'; }
     else if (n && e.target.closest('#pt-next') === n) { log.push([cur.id, pick === cur.opts[0] ? 1 : 0, pick]); keep(); next(); }
   };
   next();
