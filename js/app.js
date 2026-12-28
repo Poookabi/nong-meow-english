@@ -286,8 +286,32 @@ function reviewPlace(miss) {
     api.progress(1);
   }, 'เฉลย', [], () => {});
 }
+// บนเว็บ: ชวนเชื่อมบัญชีครั้งเดียว ทั้งคนใหม่และคนที่เรียนอยู่แล้ว
+function inviteAccount() {
+  const K = 'nguang.acct'; let seen; try { seen = localStorage.getItem(K); } catch {}
+  if (seen || !Cloud.ready || Cloud.user || playing || sheet.open || tab !== 'today') return false;
+  try { localStorage.setItem(K, 1); } catch {}
+  openSheet(`<div class="hey">${mascot('idle', todayFit())}<h2 id="ac-h" tabindex="-1">เชื่อมบัญชีไว้ไหม</h2><p>เรียนต่อได้ทั้งคอมและมือถือ ดาว แต้ม และคำที่จำได้ไม่หาย เคยมีบัญชีแล้วให้เข้าด้วยอีเมลเดิม</p></div>
+    <button type="button" class="btn wide" id="ac-yes">เข้าสู่ระบบด้วย Google</button><button type="button" class="slow wide" id="ac-later">ไว้ทีหลัง</button>
+    <p class="hint">เราเก็บอีเมลและความก้าวหน้าของคุณไว้ออนไลน์ <a href="privacy.html" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a></p>`);
+  $('#ac-h').focus(); $('#ac-yes').onclick = () => Cloud.login(); $('#ac-later').onclick = shut;
+  sheet.addEventListener('close', () => setTimeout(welcome, 60), { once: true });
+  return true;
+}
+// เพิ่งเข้าสู่ระบบ: บอกว่าเป็นบัญชีใหม่หรือบัญชีเดิม
+function greetAccount() {
+  if (!Cloud.fresh || Cloud.state !== 'ok' || !Cloud.user || playing || sheet.open) return false;
+  Cloud.fresh = false;
+  const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  openSheet(`<div class="hey">${mascot('idle', todayFit())}<h2 id="ac-h" tabindex="-1">${Cloud.had ? 'ยินดีต้อนรับกลับ' : 'เชื่อมบัญชีแล้ว'}</h2><p>${Cloud.had ? 'ดึงความคืบหน้าจากบัญชีเดิมมาให้แล้ว' : 'บันทึกความคืบหน้าขึ้นบัญชีใหม่ให้แล้ว'}<br><b class="acmail">${esc(Cloud.user.email)}</b></p></div>
+    <button type="button" class="btn wide" id="ac-ok">เรียนต่อ</button>`);
+  $('#ac-h').focus(); $('#ac-ok').onclick = shut;
+  sheet.addEventListener('close', () => setTimeout(welcome, 60), { once: true });
+  return true;
+}
 // ถามครั้งเดียวเมื่อเปิดครั้งแรกและยังไม่เคยเรียน
 function welcome() {
+  if (inviteAccount()) return;
   const K = 'nguang.hi'; let seen; try { seen = localStorage.getItem(K); } catch {}
   if (seen || !P.isNew() || playing || sheet.open || tab !== 'today') return;
   openSheet(`<div class="hey">${mascot('idle', todayFit())}<h2 id="hi-h" tabindex="-1">สวัสดี เราชื่อเหมียว</h2><p>วัดระดับก่อน จะได้เริ่มเรียนตรงที่พอดี แตะเลือกแล้วกดยืนยัน</p></div>
@@ -717,7 +741,7 @@ function acctRows() {
   const box = $('#acct-set'), u = Cloud.user; if (!box || !(u || Cloud.ready)) return;
   const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   box.innerHTML = `<h3>เรียนต่อได้ทุกเครื่อง</h3><section class="pan rmd">${pic('rocket')}<div>${u
-    ? `<p><b class="who">${esc(u.email)}</b><br>${{ busy: 'กำลังบันทึกขึ้นบัญชี…', error: 'ยังบันทึกขึ้นบัญชีไม่ได้ จะลองใหม่ให้เอง' }[Cloud.state] || 'บันทึกขึ้นบัญชีแล้ว'}</p><div class="aud"><button type="button" class="slow" id="ac-out">ออกจากระบบ</button></div>`
+    ? `<p><b class="acmail">${esc(u.email)}</b><br>${{ busy: 'กำลังบันทึกขึ้นบัญชี…', error: 'ยังบันทึกขึ้นบัญชีไม่ได้ จะลองใหม่ให้เอง' }[Cloud.state] || 'บันทึกขึ้นบัญชีแล้ว'}</p><div class="aud"><button type="button" class="slow" id="ac-out">ออกจากระบบ</button></div>`
     : `<p>เข้าสู่ระบบแล้วดาว แต้ม และคำที่จำได้จะตามไปทั้งคอมและมือถือ เราเก็บอีเมลและความก้าวหน้าของคุณไว้ออนไลน์ <a href="privacy.html" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a></p><div class="aud"><button type="button" class="btn" id="ac-in">เข้าสู่ระบบด้วย Google</button></div>`}</div></section>`;
   if ($('#ac-in')) $('#ac-in').onclick = () => Cloud.login();
   if ($('#ac-out')) $('#ac-out').onclick = async e => { e.currentTarget.disabled = true; await Cloud.logout(); show('me', true); toast('ออกจากระบบแล้ว ความก้าวหน้ายังอยู่ในเครื่องนี้'); };
@@ -762,9 +786,9 @@ Store.connect(synced);
 // บัญชีบนเว็บ: มีข้อมูลใหม่จากเครื่องอื่นให้วาดหน้าใหม่แบบเดียวกับใน Claude
 Cloud.changed = changed => { if (changed) synced(true); else if (tab === 'me' && !playing) acctRows(); };
 Cloud.failed = () => toast('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง');
-const returning = Cloud.on && (Cloud.user || /[?&]code=/.test(location.search));   // รอข้อมูลจากบัญชีก่อนค่อยทักทาย
-setTimeout(welcome, window.claude?.use || returning ? 4000 : 300);
-Cloud.start();
+// บนเว็บรอให้รู้สถานะบัญชีและดึงข้อมูลเสร็จก่อนค่อยทักทาย
+if (Cloud.on) Cloud.start().then(() => setTimeout(() => greetAccount() || welcome(), 300));
+else setTimeout(welcome, window.claude?.use ? 4000 : 300);
 Pwa.start();
 Chat.app = { todayFit, FIT, myLevel };
 }

@@ -8,6 +8,8 @@ const Cloud = {
   ready: false,            // เปิดผู้ให้บริการ Google ใน Supabase แล้วหรือยัง ถ้ายังจะไม่แสดงปุ่ม
   state: 'idle',           // idle | busy | ok | error
   timer: 0, running: null, again: false,
+  fresh: false,            // เพิ่งกลับมาจากหน้าเข้าสู่ระบบ
+  had: null,               // บัญชีนี้มีความก้าวหน้าเก็บไว้อยู่แล้วหรือไม่
   changed: () => {},       // app.js วาดหน้าจอใหม่
   failed: () => {},        // app.js แจ้งเมื่อเข้าสู่ระบบไม่สำเร็จ
 
@@ -41,7 +43,7 @@ const Cloud = {
     try {
       const r = await this.call('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
       if (!r.ok) return this.failed();
-      this.keep(await r.json());
+      this.keep(await r.json()); this.fresh = true;
     } catch { this.failed(); }
   },
 
@@ -69,6 +71,7 @@ const Cloud = {
     const id = this.user?.id; if (!id) return false;
     const row = (await (await this.rest(`progress?user_id=eq.${id}&select=data,rev`)).json())[0];
     if (this.user?.id !== id) return false;   // ออกจากระบบระหว่างรอ
+    this.had ??= !!row;
     const remote = row && merge(blank(), Pack.open(row.data)), owner = this.get('nguang.owner'), before = stable(S);
     if (owner && owner !== id) {
       // เครื่องนี้เก็บของบัญชีอื่นอยู่ ห้ามเอาไปปนกับบัญชีนี้
