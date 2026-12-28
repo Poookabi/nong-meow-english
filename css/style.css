@@ -422,4 +422,4 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #found .list{content-visibility:auto;contain-intrinsic-size:auto 720px}
 
 /* คำแปลไทยที่กดเปิดได้ในแบบทดสอบวัดระดับและหน้าเฉลย */
-.thx{display:none;margin-top:4px;font:500 15px/1.6 var(--body);color:var(--soft)}.th-on .thx{display:block}.tq>.thx{margin:-4px 0 12px}.thb{display:block;margin:12px auto 0}.ptq>.thb{margin:0 auto}
+.thx{display:none;margin-top:4px;font:500 15px/1.6 var(--body);color:var(--soft)}.th-on .thx{display:block}.tq>.thx{margin:-4px 0 12px}.thb{display:block;margin:12px auto 0}
