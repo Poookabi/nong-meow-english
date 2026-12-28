@@ -670,18 +670,19 @@ function drawMe() {
     <h3>ความคืบหน้าแต่ละระดับ</h3><div class="lv">${LEVELS.map(L => { const s = L.lessons.reduce((n, l) => n + P.stars(l.id), 0), m = L.lessons.length * 15; return `<div><b>${L.code}</b><span class="track"><i style="width:${s / m * 100}%"></i></span><span>${s}/${m} ดาว</span></div>`; }).join('')}<div><b>ชีวิตประจำวัน</b><span class="track"><i style="width:${EV_SETS.filter(Ev.done).length / EV_SETS.length * 100}%"></i></span><span>${EV_SETS.filter(Ev.done).length}/${EV_SETS.length} ชุด</span></div><div><b>นิยาย</b><span class="track"><i style="width:${Object.keys(S.nv).length / CHAPTERS.length * 100}%"></i></span><span>${Object.keys(S.nv).length}/${CHAPTERS.length} ตอน</span></div></div>
     <h3>ห้าสัปดาห์ล่าสุด</h3><div class="cal">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(d => `<span>${d}</span>`).join('')}${Array.from({ length: 35 }, (_, i) => { const d = start + i, x = S.days[d] || 0; return `<i class="${d > t ? 'fut' : x >= S.set.goal ? 'full' : x ? 'some' : ''} ${d === t ? 'tdy' : ''}" title="${fmt(d)} ${x} แต้ม">${new Date(d * 864e5).getUTCDate()}</i>`; }).join('')}</div>
     <div class="glhd"><h3>เหรียญ</h3><span class="hint">ได้แล้ว ${medals.filter(m => m[3]).length} จาก ${medals.length}</span></div><div class="medals">${medals.map(([a, n, h, ok]) => `<div class="${ok ? '' : 'off'}">${pic(a)}<b>${n}</b><small>${ok ? 'ได้แล้ว' : h}</small></div>`).join('')}</div>
+    <div id="acct-set"></div>
     <h3>ตั้งค่า</h3><div class="set"><p>เป้าหมายต่อวัน</p><div class="seg" id="goals">${[20, 50, 100].map(g => `<button type="button" data-g="${g}" aria-pressed="${S.set.goal === g}">${g} แต้ม</button>`).join('')}</div>
       <p>เพลงพื้นหลัง</p><div class="seg" id="song">${['ปิด', 'เบา', 'ดัง'].map((t, i) => `<button type="button" data-v="${i}" aria-pressed="${Music.level === i}">${t}</button>`).join('')}</div>
       <label for="sfx">เสียงเอฟเฟกต์ในเกม</label><input type="checkbox" role="switch" id="sfx" ${S.set.sfx ? 'checked' : ''}>
       <label for="catv">เสียงน้องเหมียว</label><input type="checkbox" role="switch" id="catv" ${Meow.on ? 'checked' : ''}>
-      <p>ที่เก็บความก้าวหน้า</p><p class="where">${Store.where === 'cloud' ? 'บัญชี Claude ของคุณ เรียนต่อจากเครื่องไหนก็ได้' : 'เบราว์เซอร์ในเครื่องนี้'}</p>
+      <p>ที่เก็บความก้าวหน้า</p><p class="where">${Store.where === 'cloud' ? 'บัญชี Claude ของคุณ เรียนต่อจากเครื่องไหนก็ได้' : Cloud.user ? 'บัญชี Google ของคุณ และเครื่องนี้' : 'เบราว์เซอร์ในเครื่องนี้'}</p>
       <p>เริ่มใหม่ทั้งหมด</p><button type="button" class="btn ghost" id="reset">ล้างความก้าวหน้า</button></div>
     <h3>เตือนให้กลับมาเรียน</h3><section class="pan rmd">${pic('alarm-clock')}<div><p>ใส่นัดเรียนทุกวันลงในปฏิทิน แล้วมือถือจะเตือนเองตามเวลา</p><div class="seg" id="rm-at">${REMIND.map(([h, t]) => `<button type="button" data-h="${h}" aria-pressed="${remindAt() === h}">${t}<small>${h}</small></button>`).join('')}</div><div class="aud"><a class="btn" id="rm-g" target="_blank" rel="noopener">Google ปฏิทิน</a><button type="button" class="slow" id="rm-f" hidden>ปฏิทิน iPhone</button></div></div></section>
     <div id="app-set"></div>
     <div class="host"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
     <p class="hint">ภาพประกอบ Fluent Emoji โดย Microsoft (MIT)</p></div>`;
   const set = o => { Object.assign(S.set, o, { ts: Date.now() }); Store.save(); };
-  appRows();
+  appRows(); acctRows();
   $('#me-test').onclick = placeSheet; $('#me-guide').onclick = () => guideSheet();
   $('#goals').onclick = e => { const b = e.target.closest('button'); if (b) { set({ goal: +b.dataset.g }); show('me', true); } };
   $('#song').onclick = e => { const b = e.target.closest('button'); if (b) { Music.set(+b.dataset.v); Music.wake(); $$('#song button').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
@@ -709,6 +710,17 @@ async function remindRow(set) {
     const [a, b] = remindDay(), [t, d] = remindText(), ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//nong-nguang//TH', 'BEGIN:VEVENT', `UID:nong-nguang-daily`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART:${a}`, `DTEND:${b}`, 'RRULE:FREQ=DAILY', `SUMMARY:${t}`, `DESCRIPTION:${d}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${t}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
     try { await save.save({ filename: 'nong-miao.ics', data: ics }); toast('เปิดไฟล์แล้วกดเพิ่มลงในปฏิทิน'); } catch { toast('บันทึกไฟล์ไม่ได้ ลองใช้ Google ปฏิทินแทน'); }
   };
+}
+
+/* ---------- บัญชีบนเว็บ ---------- */
+function acctRows() {
+  const box = $('#acct-set'), u = Cloud.user; if (!box || !(u || Cloud.ready)) return;
+  const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  box.innerHTML = `<h3>เรียนต่อได้ทุกเครื่อง</h3><section class="pan rmd">${pic('rocket')}<div>${u
+    ? `<p><b class="who">${esc(u.email)}</b><br>${{ busy: 'กำลังบันทึกขึ้นบัญชี…', error: 'ยังบันทึกขึ้นบัญชีไม่ได้ จะลองใหม่ให้เอง' }[Cloud.state] || 'บันทึกขึ้นบัญชีแล้ว'}</p><div class="aud"><button type="button" class="slow" id="ac-out">ออกจากระบบ</button></div>`
+    : `<p>เข้าสู่ระบบแล้วดาว แต้ม และคำที่จำได้จะตามไปทั้งคอมและมือถือ เราเก็บอีเมลและความก้าวหน้าของคุณไว้ออนไลน์ <a href="privacy.html" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a></p><div class="aud"><button type="button" class="btn" id="ac-in">เข้าสู่ระบบด้วย Google</button></div>`}</div></section>`;
+  if ($('#ac-in')) $('#ac-in').onclick = () => Cloud.login();
+  if ($('#ac-out')) $('#ac-out').onclick = async e => { e.currentTarget.disabled = true; await Cloud.logout(); show('me', true); toast('ออกจากระบบแล้ว ความก้าวหน้ายังอยู่ในเครื่องนี้'); };
 }
 
 /* ---------- แอปติดตั้งได้ ---------- */
@@ -739,14 +751,20 @@ const start = d => { if (d?.seg) seg = d.seg; if (d?.pack) pack = d.pack; show(S
 window.claude?.hot?.snapshot?.(() => ({ tab, seg, pack }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 document.fonts?.ready.then(() => { if (page() === 'map' && $('#hero')) placeHero(lastSpot); });
-Store.connect(changed => {
+const synced = changed => {
   // ข้อมูลจากบัญชีมาถึงหลังเปิดหน้าทักทาย: ถ้าเคยเรียนแล้วให้ปิดไป
   if (sheet.open && $('#hi-ok') && !P.isNew()) sheet.close();
   if (changed) lev = null;
   if (!playing && !sheet.open && (changed || tab === 'me')) show(tab, page() !== 'map');
   welcome();
-});
-setTimeout(welcome, window.claude?.use ? 4000 : 300);
+};
+Store.connect(synced);
+// บัญชีบนเว็บ: มีข้อมูลใหม่จากเครื่องอื่นให้วาดหน้าใหม่แบบเดียวกับใน Claude
+Cloud.changed = changed => { if (changed) synced(true); else if (tab === 'me' && !playing) acctRows(); };
+Cloud.failed = () => toast('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง');
+const returning = Cloud.on && (Cloud.user || /[?&]code=/.test(location.search));   // รอข้อมูลจากบัญชีก่อนค่อยทักทาย
+setTimeout(welcome, window.claude?.use || returning ? 4000 : 300);
+Cloud.start();
 Pwa.start();
 Chat.app = { todayFit, FIT, myLevel };
 }

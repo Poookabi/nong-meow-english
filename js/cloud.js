@@ -1,0 +1,126 @@
+// บัญชีของผู้เรียนบนเว็บ: ล็อกอินด้วย Google แล้วเก็บความก้าวหน้าไว้ใน Supabase จึงเรียนต่อได้จากทุกเครื่อง
+// ใช้เฉพาะบนเว็บ เปิดใน Claude จะใช้บัญชี Claude ตามเดิม (ดู Store ใน core.js)
+// คีย์ด้านล่างเป็นคีย์สาธารณะ ใครเห็นก็ได้ ข้อมูลกันด้วย row level security ให้แต่ละคนอ่านเขียนได้เฉพาะของตัวเอง
+const Cloud = {
+  url: 'https://pypflaqzobjzocvnfwih.supabase.co',
+  key: 'sb_publishable_T3WWzi4Q6H2ZgIj-g68CPQ_EwGr3Mnm',
+  on: !window.claude && /^https?:$/.test(location.protocol),
+  ready: false,            // เปิดผู้ให้บริการ Google ใน Supabase แล้วหรือยัง ถ้ายังจะไม่แสดงปุ่ม
+  state: 'idle',           // idle | busy | ok | error
+  timer: 0, running: null, again: false,
+  changed: () => {},       // app.js วาดหน้าจอใหม่
+  failed: () => {},        // app.js แจ้งเมื่อเข้าสู่ระบบไม่สำเร็จ
+
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  put(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  get user() { return this.on ? this.get('nguang.auth')?.user || null : null; },
+
+  call(path, { headers, ...o } = {}) {
+    return fetch(this.url + path, { cache: 'no-store', ...o, headers: { apikey: this.key, 'Content-Type': 'application/json', ...headers } });
+  },
+
+  async login() {
+    const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+    this.put('nguang.pkce', verifier);
+    const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    location.assign(`${this.url}/auth/v1/authorize?` + new URLSearchParams({ provider: 'google', redirect_to: location.origin + location.pathname, code_challenge: challenge, code_challenge_method: 's256' }));
+  },
+
+  keep(d) {
+    this.put('nguang.auth', { access: d.access_token, refresh: d.refresh_token, until: Date.now() + d.expires_in * 1000, user: { id: d.user.id, email: d.user.email } });
+  },
+
+  // กลับมาจากหน้า Google จะมี ?code= ต่อท้าย: แลกเป็นเซสชันแล้วเก็บกวาดที่อยู่เว็บ
+  async finish() {
+    const q = new URLSearchParams(location.search), code = q.get('code'), error = q.get('error_description') || q.get('error');
+    if (!code && !error) return;
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    const verifier = this.get('nguang.pkce'); this.put('nguang.pkce', null);
+    if (!code || !verifier) return this.failed();
+    try {
+      const r = await this.call('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
+      if (!r.ok) return this.failed();
+      this.keep(await r.json());
+    } catch { this.failed(); }
+  },
+
+  async token() {
+    const s = this.get('nguang.auth'); if (!s) return null;
+    if (s.until - Date.now() > 60000) return s.access;
+    const r = await this.call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh }) });
+    if (r.ok) { this.keep(await r.json()); return this.get('nguang.auth').access; }
+    // อีกแท็บอาจต่ออายุไปก่อนแล้ว จึงดูของในเครื่องอีกครั้งก่อนสรุปว่าหมดอายุ
+    const now = this.get('nguang.auth');
+    if (now && now.refresh !== s.refresh) return now.access;
+    if (r.status >= 400 && r.status < 500) { this.put('nguang.auth', null); return null; }
+    throw new Error('auth ' + r.status);
+  },
+
+  async rest(path, o = {}) {
+    const t = await this.token(); if (!t) throw new Error('signed out');
+    const r = await this.call('/rest/v1/' + path, { ...o, headers: { Authorization: 'Bearer ' + t, ...o.headers } });
+    if (!r.ok && r.status !== 409) throw new Error('rest ' + r.status);
+    return r;
+  },
+
+  // ดึง รวม แล้วส่ง · rev กันสองเครื่องเขียนทับกัน ถ้าชนจะดึงมารวมใหม่
+  async once() {
+    const id = this.user?.id; if (!id) return false;
+    const row = (await (await this.rest(`progress?user_id=eq.${id}&select=data,rev`)).json())[0];
+    if (this.user?.id !== id) return false;   // ออกจากระบบระหว่างรอ
+    const remote = row && merge(blank(), Pack.open(row.data)), owner = this.get('nguang.owner'), before = stable(S);
+    if (owner && owner !== id) {
+      // เครื่องนี้เก็บของบัญชีอื่นอยู่ ห้ามเอาไปปนกับบัญชีนี้
+      S = remote || blank(); Draft.set(null); Exam.set(null);
+    } else if (remote) {
+      // ผูกบัญชีครั้งแรก: รวมของในเครื่องกับของออนไลน์ ไม่ให้การ "เริ่มใหม่" เก่าของฝั่งใดลบอีกฝั่ง
+      S = merge(owner ? S : { ...S, epoch: remote.epoch }, remote);
+    }
+    this.put('nguang.owner', id);
+    if (stable(S) !== before) { this.put(KEY, S); this.changed(true); }
+    const sent = merge(blank(), S);
+    if (row && stable(sent) === stable(remote)) return false;
+    const r = row
+      ? await this.rest(`progress?user_id=eq.${id}&rev=eq.${row.rev}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data: Pack.zip(sent), rev: row.rev + 1, updated_at: new Date().toISOString() }) })
+      : await this.rest('progress', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: id, data: Pack.zip(sent) }) });
+    return r.status === 409 || !(await r.json()).length;   // true = ชนกับเครื่องอื่น ต้องทำซ้ำ
+  },
+
+  sync() {
+    if (!this.on || !this.user) return Promise.resolve();
+    if (this.running) { this.again = true; return this.running; }
+    clearTimeout(this.timer); this.state = 'busy';
+    return this.running = (async () => {
+      try {
+        let clash, n = 0;
+        do { this.again = false; clash = await this.once(); } while ((clash || this.again) && ++n < 5);
+        this.state = clash ? 'error' : 'ok';
+      } catch { this.state = 'error'; }
+      this.running = null;
+      if (this.state === 'error' && this.user) this.later(30000);
+      this.changed(false);
+    })();
+  },
+  later(ms = 2000) { if (!this.on || !this.user) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), ms); },
+
+  async logout() {
+    await this.sync();   // ส่งของที่ค้างอยู่ก่อน
+    clearTimeout(this.timer);
+    const t = this.get('nguang.auth')?.access;
+    this.put('nguang.auth', null); this.state = 'idle';
+    try { await this.call('/auth/v1/logout?scope=local', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch {}
+    this.changed(false);
+  },
+
+  async start() {
+    if (!this.on) return;
+    Store.onSave = () => this.later();
+    document.addEventListener('visibilitychange', () => this.sync());
+    addEventListener('online', () => this.sync());
+    await this.finish();
+    try { this.ready = !!(await (await this.call('/auth/v1/settings')).json()).external?.google; } catch {}
+    this.changed(false);
+    await this.sync();
+  },
+};

@@ -229,9 +229,11 @@ const Pack = {
 };
 const Store = {
   where: 'local', doc: null, cloud: null, timer: 0, busy: false,
+  onSave: null,   // cloud.js ใช้ส่งขึ้นบัญชีบนเว็บ
   save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
     clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1200);
+    this.onSave?.();
   },
   // เมื่อเปิดใน Claude จะเก็บในบัญชีของผู้เรียนด้วย จึงเรียนต่อได้จากทุกเครื่อง
   async connect(onChange) {
