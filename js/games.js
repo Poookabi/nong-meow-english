@@ -23,7 +23,8 @@ const Games = {
      คำใหม่: ทำความรู้จักทีละสี่คำ แล้วนึกคืนโดยไม่เห็นภาพเฉลย · คำที่เคยเรียน: นึกคืนอย่างเดียว
      แต่ละรอบถามคนละแบบ: เห็นคำ → เห็นความหมาย → ฟังเสียง */
   cards(stage, words, api) {
-    const fresh = words.filter(w => !S.w[w.id]), old = words.filter(w => S.w[w.id]), queue = [];
+    const fresh = words.filter(w => !S.w[w.id]), old = words.filter(w => S.w[w.id]), past = [], rated = new Map();
+    let queue = [];
     for (let i = 0; i < fresh.length; i += 4) {
       const g = fresh.slice(i, i + 4), h = g.length >> 1;
       queue.push(...g.map(w => ({ w, intro: 1 })), ...shuffle(g.slice(0, h)).concat(shuffle(g.slice(h))).map(w => ({ w, ask: 0 })));
@@ -32,28 +33,29 @@ const Games = {
     const total = queue.length, asks = words.length;
     let ok = 0, first = 0, q, w, busy = false, open = false, hint = false;
     stage.className = 'g-cards';
-    stage.innerHTML = `<div class="deck"><i></i><i></i><div class="card" id="card"><div class="face front"></div><div class="face back"></div></div></div><div class="rate" id="rate"></div><p class="hint" id="tip"></p>`;
-    const card = $('#card', stage), bar = $('#rate', stage), tip = $('#tip', stage);
+    stage.innerHTML = `<div class="deck"><i></i><i></i><div class="card" id="card"><div class="face front"></div><div class="face back"></div></div></div><div class="rate" id="rate"></div><div class="undo"><button type="button" class="slow" id="prev" hidden>${ic('back')}ใบก่อนหน้า</button><p class="hint" id="tip"></p></div>`;
+    const prev = $('#prev', stage), card = $('#card', stage), bar = $('#rate', stage), tip = $('#tip', stage);
     const ASK = [
-      () => `<p class="ask0">คำนี้แปลว่าอะไร</p><p class="en">${esc(w.en)}</p><div class="aud">${speakBtn('s1', 1)}${slowBtn('s2')}</div><div id="clue"><button type="button" class="slow" id="help">ขอดูภาพใบ้</button></div>`,
-      () => `<p class="ask0">ภาษาอังกฤษว่าอะไร</p>${pic(w.art, 'hero')}<p class="th">${esc(w.th)}</p><div id="clue"><button type="button" class="slow" id="help">ขอตัวอักษรแรก</button></div>`,
+      () => `<p class="ask0">คำนี้แปลว่าอะไร</p><p class="en">${esc(w.en)}</p>${Pos.tag(w)}<div class="aud">${speakBtn('s1', 1)}${slowBtn('s2')}</div><div id="clue"><button type="button" class="slow" id="help">ขอดูภาพใบ้</button></div>`,
+      () => `<p class="ask0">ภาษาอังกฤษว่าอะไร</p>${pic(w.art, 'hero')}<p class="th">${esc(w.th)}</p>${Pos.tag(w)}<div id="clue"><button type="button" class="slow" id="help">ขอตัวอักษรแรก</button></div>`,
       () => `<p class="ask0">ฟังแล้วแปลว่าอะไร</p><div class="ear">${speakBtn('s1', 1)}</div>${slowBtn('s2')}<div id="clue"><button type="button" class="slow" id="help">ขอดูตัวหนังสือ</button></div>`,
     ];
     const clue = () => q.ask === 0 ? pic(w.art) : q.ask === 1 ? `<p class="en">${esc(w.en.split(' ').map(x => x[0] + ' _'.repeat(Math.max(1, Math.min(9, x.length - 1)))).join('   '))}</p>` : `<p class="en">${esc(w.en)}</p>`;
-    const show = () => {
-      q = queue[0]; w = q.w; busy = open = hint = false;
-      card.classList.add('snap'); card.classList.remove('flip'); card.style.transform = '';
+    // seen = ย้อนกลับมาใบที่ตอบไปแล้ว: เปิดคำตอบให้ดูเลย แล้วตอบใหม่ได้
+    const show = seen => {
+      q = queue[0]; w = q.w; busy = false; open = !!seen && !q.intro; hint = !!seen?.hint; prev.hidden = !past.length;
+      card.classList.add('snap'); card.classList.toggle('flip', open); card.style.transform = '';
       $('.front', card).innerHTML = q.intro
-        ? `<p class="ask0 new">คำใหม่</p>${pic(w.art, 'hero')}<p class="en">${esc(w.en)}</p><p class="th">${esc(w.th)}</p><div class="aud">${speakBtn('s1', 1)}${slowBtn('s2')}</div>`
+        ? `<p class="ask0 new">คำใหม่</p>${pic(w.art, 'hero')}<p class="en">${esc(w.en)}</p><p class="th">${esc(w.th)}</p>${Pos.tag(w)}<div class="aud">${speakBtn('s1', 1)}${slowBtn('s2')}</div>`
         : ASK[q.ask]();
-      $('.back', card).innerHTML = `<div class="ans">${pic(w.art)}<div><p class="en">${esc(w.en)}</p><p class="th">${esc(w.th)}</p></div></div><hr><p class="sent${w.s.length > 90 ? ' long' : ''}">${mark(w)}</p><p class="sth">${esc(w.sth)}</p><div class="aud">${speakBtn('s3', 1)}${slowBtn('s4')}</div>`;
+      $('.back', card).innerHTML = `<div class="ans">${pic(w.art)}<div><p class="en">${esc(w.en)}</p><p class="th">${esc(w.th)}</p>${Pos.tag(w)}</div></div><hr><p class="sent${w.s.length > 90 ? ' long' : ''}">${mark(w)}</p><p class="sth">${esc(w.sth)}</p><div class="aud">${speakBtn('s3', 1)}${slowBtn('s4')}</div>`;
       face(); void card.offsetWidth; card.classList.remove('snap');
-      anim(card, { transform: ['translateY(40px) scale(.9)', 'none'], opacity: [0, 1] }, { duration: 260 });
-      if (q.intro || q.ask !== 1) Voice.say(w); else Voice.stop();
+      const f = open ? ' rotateY(180deg)' : ''; anim(card, { transform: [(seen ? 'translateX(-60%) rotate(-8deg)' : 'translateY(40px) scale(.9)') + f, f || 'none'], opacity: [0, 1] }, { duration: 260 });
+      if (open || q.intro || q.ask !== 1) Voice.say(w); else Voice.stop();
     };
     const face = () => {
       const f = card.classList.contains('flip'), now = Date.now(), had = bar.contains(document.activeElement) || document.activeElement === document.body;
-      const at = [1, 2, 3].map(g => Mem.when(Mem.rate(S.w[w.id], g, now)[1], now)), same = new Set(at).size === 1;
+      const at = [1, 2, 3].map(g => Mem.when(Mem.rate(rated.has(w.id) ? rated.get(w.id) : S.w[w.id], g, now)[1], now)), same = new Set(at).size === 1;
       $('.front', card).inert = f; $('.back', card).inert = !f;
       const btn = (id, cls, name, g) => `<button type="button" class="${cls}" id="${id}">${name}${q.again || same ? '' : `<small>${at[g - 1]}</small>`}</button>`;
       if (!open) bar.innerHTML = `<button type="button" class="btn" id="go">${q.intro ? 'ต่อไป' : 'ดูคำตอบ'}</button>`;
@@ -74,13 +76,28 @@ const Games = {
       await anim(card, { transform: [cur, `translate(${yes ? 130 : -130}%, -6%) rotate(${yes ? 18 : -18}deg)${f}`], opacity: [1, 0] }, { duration: 280, easing: 'ease-in' });
       return api.alive();
     };
+    // ใบก่อนหน้า: คืนลำดับการ์ดตอนนั้น ผลเดิมยังบันทึกไว้จนกว่าจะตอบใหม่
+    const back = () => {
+      if (busy || !past.length) return;
+      const p = past.pop(); ({ queue, ok, first } = p); Sfx.flip(); api.progress(ok / total);
+      if (document.activeElement === prev && !past.length) document.activeElement.blur();
+      show(p);
+    };
+    const keep = () => past.push({ queue: [...queue], ok, first, hint });
+    // ตอบใบเดิมซ้ำต้องคิดจากบันทึกก่อนรอบนี้ ไม่อย่างนั้นจะนับเป็นทวนสองครั้ง
+    const rate = g => {
+      if (!rated.has(w.id)) rated.set(w.id, S.w[w.id]);
+      else if (rated.get(w.id)) S.w[w.id] = rated.get(w.id); else delete S.w[w.id];
+      P.rate(w, g);
+    };
     const step = () => { queue.shift(); api.progress(ok / total); queue.length ? show() : api.done({ stars: 3, first, line: `นึกออกตั้งแต่ครั้งแรก ${first} จาก ${asks} คำ` }); };
     const answer = async g => {
       if (busy) return;
-      if (q.intro) { if (await away(true)) { ok++; step(); } return; }
+      if (q.intro) { keep(); if (await away(true)) { ok++; step(); } return; }
       if (!open) return flip();
       if (hint && !q.again && g === 3) g = 2;
-      if (!q.again) { P.rate(w, g); if (g > 1) first++; }
+      keep();
+      if (!q.again) { rate(g); if (g > 1) first++; }
       if (!await away(g > 1)) return;
       // คำที่ลืมจะวนกลับมาจนนึกออก แต่ไม่เกินสามครั้ง
       const n = (q.again || 0) + 1;
@@ -109,9 +126,11 @@ const Games = {
       setTimeout(() => moved = false, 0);
     };
     bar.onclick = e => { const b = e.target.closest('button'); if (b) b.id === 'go' ? answer(3) : answer({ no: 1, mid: 2, ok: 3 }[b.id]); };
+    prev.onclick = back;
     api.keys(e => {
       if (e.repeat) return void (e.key === 'Enter' && e.preventDefault()); // กดค้างต้องไม่ตอบข้ามใบ
-      if (e.key === 'ArrowRight' || (open && e.key === '3')) answer(3);
+      if (e.key === 'Backspace') back();
+      else if (e.key === 'ArrowRight' || (open && e.key === '3')) answer(3);
       else if (open && (e.key === 'ArrowLeft' || e.key === '1')) answer(1);
       else if (open && (e.key === 'ArrowDown' || e.key === '2')) answer(2);
       else if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest('button')) { e.preventDefault(); flip(); }
@@ -185,7 +204,7 @@ const Games = {
   spell(stage, words, api) {
     const list = shuffle(words).slice(0, 6); let i = -1, miss = 0, w, want, at, lock;
     stage.className = 'g-spell';
-    stage.innerHTML = `<div class="top"><div id="pic"></div><p class="th" id="mean"></p><div class="aud">${speakBtn('s1', 1)}${slowBtn('s2')}</div></div><div class="slots" id="slots"></div><div class="bubs" id="bubs"></div>`;
+    stage.innerHTML = `<div class="top"><div id="pic"></div><p class="th" id="mean"></p><div id="kind"></div><div class="aud">${speakBtn('s1', 1)}${slowBtn('s2')}</div></div><div class="slots" id="slots"></div><div class="bubs" id="bubs"></div>`;
     $('#s1', stage).onclick = () => Voice.say(w); $('#s2', stage).onclick = () => Voice.say(w, 'w', true);
     const slots = $('#slots', stage), bubs = $('#bubs', stage);
     const next = () => {
@@ -197,7 +216,7 @@ const Games = {
       want = phrase ? w.en.split(' ') : [...w.en];
       const extra = phrase ? shuffle(['the', 'on', 'big', 'my', 'to', 'red'].filter(x => !want.includes(x))).slice(0, 2)
         : shuffle([...'aeioutrsnlmpdg'].filter(x => !want.includes(x))).slice(0, 2);
-      $('#pic', stage).innerHTML = pic(w.art, 'hero'); $('#mean', stage).textContent = w.th;
+      $('#pic', stage).innerHTML = pic(w.art, 'hero'); $('#mean', stage).textContent = w.th; $('#kind', stage).innerHTML = Pos.tag(w);
       slots.className = 'slots' + (phrase ? ' ph' : want.length > 9 ? ' tight' : '');
       slots.innerHTML = want.map(() => '<span></span>').join('');
       bubs.innerHTML = shuffle([...want, ...extra]).map((c, k) => `<button type="button" class="bub ${phrase ? 'ph' : ''}" style="--i:${k}">${esc(c)}</button>`).join('');

@@ -2191,7 +2191,7 @@ gear|system|ระบบ|The system is down.|ระบบล่ม
 building-construction|structure|โครงสร้าง|The structure is very old.|โครงสร้างนี้เก่ามาก
 spider-web|network|เครือข่าย|Which network do you use?|คุณใช้เครือข่ายไหน
 scroll|policy|นโยบาย|What is your return policy?|นโยบายคืนสินค้าเป็นอย่างไร
-key|access|การเข้าถึง|I can't access my account.|ฉันเข้าบัญชีไม่ได้
+key|access|เข้าถึง, เข้าใช้งาน|I can't access my account.|ฉันเข้าบัญชีไม่ได้
 wrench|function|การทำงาน, หน้าที่|What is the function of this button?|ปุ่มนี้มีหน้าที่อะไร
 robot|automatic|อัตโนมัติ|The doors are automatic.|ประตูเป็นแบบอัตโนมัติ
 input-numbers|digital|ดิจิทัล|I prefer digital books.|ฉันชอบหนังสือดิจิทัลมากกว่า` },
@@ -2264,7 +2264,7 @@ raised-hand|gentle|อ่อนโยน|Be gentle with the baby.|เบาม�
 bouquet|perfume|น้ำหอม|Your perfume is nice.|น้ำหอมคุณหอมดี
 honey-pot|sticky|เหนียว|My hands are sticky.|มือฉันเหนียว
 eyes|sight|สายตา, ภาพที่เห็น|My sight is getting worse.|สายตาฉันแย่ลง
-hot-face|sweat|เหงื่อ|I sweat a lot in summer.|หน้าร้อนฉันเหงื่อออกเยอะ
+hot-face|sweat|เหงื่อออก|I sweat a lot in summer.|หน้าร้อนฉันเหงื่อออกเยอะ
 thread|loose|หลวม|My trousers are too loose.|กางเกงฉันหลวมไป
 running-shoe|tight|คับ, แน่น|These shoes are tight.|รองเท้าคู่นี้คับ` },
     { th: 'ทำด้วยแรง', en: 'Strong actions', tip: 'burn the rice คือทำข้าวไหม้', words: `
@@ -3573,7 +3573,7 @@ rainbow|diversity|ความหลากหลาย|Our city celebrates diver
 face-with-hand-over-mouth|prejudice|อคติ|We all have some prejudice.|เราทุกคนมีอคติบ้าง
 hammer-and-wrench|workforce|กำลังแรงงาน|Women are half the workforce.|ผู้หญิงเป็นครึ่งหนึ่งของแรงงาน
 heart-hands|charity|องค์กรการกุศล|I give to charity every year.|ฉันบริจาคการกุศลทุกปี
-person-raising-hand|volunteer|อาสาสมัคร|I volunteer at a dog shelter.|ฉันเป็นอาสาที่บ้านพักหมา
+person-raising-hand|volunteer|เป็นอาสาสมัคร|I volunteer at a dog shelter.|ฉันเป็นอาสาที่บ้านพักหมา
 shield|welfare|สวัสดิการ|The welfare system helps many people.|ระบบสวัสดิการช่วยคนมากมาย
 loudspeaker|raise awareness|สร้างความตระหนัก|We want to raise awareness.|เราอยากให้คนตระหนัก` },
     { th: 'ใช้ชีวิตยั่งยืน', en: 'Living sustainably', tip: 'carbon footprint คือปริมาณคาร์บอนที่เราปล่อย', words: `

@@ -80,8 +80,8 @@ const Novel = {
       if (me === job && api.alive()) { playing = false; unword(); face(); }
     };
     const show = (i, w, k) => {
-      const l = c.lines[i], mean = w && lookup(w, c.book.id);
-      gl.innerHTML = `${w ? `<p class="mean"><b class="eng">${esc(N.curly(w))}</b><span>${esc(mean || 'ดูความหมายจากประโยค')}</span><button type="button" class="speak" id="gl-w" aria-label="ฟังคำนี้">${pic('speaker-high-volume')}</button></p>` : ''}<p class="gth">${esc(l.th)}</p>`;
+      const l = c.lines[i], mean = w && lookup(w, c.book.id), key = w && c.words.find(x => x.en.toLowerCase() === w.toLowerCase());
+      gl.innerHTML = `${w ? `<p class="mean"><b class="eng">${esc(N.curly(w))}</b><span>${esc(mean || 'ดูความหมายจากประโยค')}${key ? ` ${Pos.tag(key)}` : ''}</span><button type="button" class="speak" id="gl-w" aria-label="ฟังคำนี้">${pic('speaker-high-volume')}</button></p>` : ''}<p class="gth">${esc(l.th)}</p>`;
       if (!w && pre.one && !pre.th) tip();
       if (w) $('#gl-w', gl).onclick = () => { halt(); word(i, w, k); };
     };

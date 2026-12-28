@@ -66,7 +66,7 @@ Games.write = (stage, words, api) => {
     if (!api.alive()) return;
     if (i >= list.length) return api.done({ stars: pts >= 11 ? 3 : pts >= 7 ? 2 : 1, line: `เขียนได้เองโดยไม่ดูเฉลย ${alone} จาก ${list.length - 1} ประโยค${wrote ? ' และแต่งเรื่องของตัวเองได้แล้ว' : ''}` });
     const { w, own } = list[i]; let tries = 0, hints = 0, over = false; Voice.stop();
-    stage.innerHTML = `<div class="q"><p class="ask0">${own ? 'เขียนเรื่องของคุณเองหนึ่งประโยค' : 'เขียนเป็นภาษาอังกฤษ'}</p><div class="wq">${pic(w.art, 'hero')}<div>${own ? '' : `<p class="th">${esc(w.sth)}</p>`}<p class="use">ใช้คำว่า <b class="eng" lang="en">${esc(w.en)}</b>${own ? `<small>${esc(w.th)}</small>` : ''}</p></div></div>
+    stage.innerHTML = `<div class="q"><p class="ask0">${own ? 'เขียนเรื่องของคุณเองหนึ่งประโยค' : 'เขียนเป็นภาษาอังกฤษ'}</p><div class="wq">${pic(w.art, 'hero')}<div>${own ? '' : `<p class="th">${esc(w.sth)}</p>`}<p class="use">ใช้คำว่า <b class="eng" lang="en">${esc(w.en)}</b>${own ? `<small>${esc(w.th)}</small>` : ''}</p>${Pos.tag(w)}</div></div>
       <textarea id="wr-in" rows="2" maxlength="220" lang="en" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="sentences" enterkeyhint="done" aria-label="ประโยคภาษาอังกฤษของคุณ" placeholder="พิมพ์ภาษาอังกฤษตรงนี้"></textarea><p class="wh eng" id="wr-h" lang="en" hidden></p></div>
       <div class="say" id="wr-say" role="status" hidden></div>
       <div class="two" id="wr-go"><button type="button" class="btn ghost" id="wr-hint">${own ? 'ดูตัวอย่าง' : 'ขอคำใบ้'}</button><button type="button" class="btn" id="wr-ok">ตรวจ</button></div>`;

@@ -61,31 +61,26 @@ view.addEventListener('click', e => {
 const FLOW = ['cards', 'pop', 'gram', 'bridge', 'talk', 'write', 'match', 'spell'];
 const flow = l => FLOW.filter(a => a !== 'gram' || GRAM[l.id]);
 const nextAct = l => { const r = S.les[l.id] || {}, f = flow(l); return f.find(a => !r[a]) || f.find(a => r[a] < 3) || 'cards'; };
-// บทของวันนี้: ถ้าวันนี้เรียนบทก่อนหน้าไปแล้วแต่ยังขาดไวยากรณ์หรือฝึกพูด ให้ทำต่อให้ครบก่อน
-function lessonNow() {
-  const c = P.current(), at = typeof c === 'string' ? LEVELS.find(L => c === L.id + '-boss').lessons.length : c.n - 1, L = LEVELS.find(L => L.id === (c.level || c.slice(0, 2))), before = L.lessons[at - 1];
-  const r = before && S.les[before.id];
-  return r?.cards && !(r.gram && r.talk && r.write) && before.words.some(w => S.w[w.id] && Mem.dayOf(S.w[w.id][2]) === today()) ? before : c;
-}
+// บทของวันนี้: บทแรกที่ยังไม่จบบัตรคำ
+const lessonNow = () => P.current();
 const dots = (n, t) => `<span class="dots" role="img" aria-label="${t} ${n} จาก 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">${i <= n ? ic('check') : ''}</i>`).join('')}</span>`;
 // ชุดของน้องเหมียวเปลี่ยนตามวัน หลังหนึ่งทุ่มใส่ชุดนอน ถ้ากดเปลี่ยนเองจะจำไว้จนหมดวัน
 const FIT = { swim: 'ว่ายน้ำ', wave: 'เที่ยวทะเล', explorer: 'นักสำรวจ', scholar: 'บัณฑิต', pilot: 'นักบิน', detective: 'นักสืบ', party: 'ปาร์ตี้', rain: 'กันฝน', pajama: 'นอน' };
 const todayFit = () => { const f = S.set.fit, now = new Date(), h = now.getHours(); return f?.d === today() && FIT[f.n] ? f.n : h >= 19 || h < 4 ? 'pajama' : Object.keys(FIT)[now.getDay()]; };
 const todayHero = () => hero3d(todayFit(), `น้องเหมียวใส่ชุด${FIT[todayFit()]}`);
-const WORDS4 = ['cards', 'pop', 'match', 'spell']; let todo = {}; // กิจกรรมที่เลือกไว้ในหน้าวันนี้ รอกดยืนยัน
+let todo = {}; // กิจกรรมที่เลือกไว้ในหน้าวันนี้ รอกดยืนยัน
 function drawToday() {
   const c = lessonNow(), boss = typeof c === 'string' && LEVELS.find(L => c === L.id + '-boss'), due = P.due().length, L = boss || LEVELS.find(x => x.id === c.level), r = boss ? {} : S.les[c.id] || {}, act = boss ? '' : nextAct(c);
   const mark = S.nvAt && CHAPTERS.find(x => x.key === S.nvAt.k), book = mark?.book || STORIES[myLevel()], ch = Novel.at(book), all = Novel.done(book) === book.chapters.length;
   const ev = Ev.next(), was = !S.place.ts && Draft.get();
-  const won = boss && (S.boss[L.id] || 0) >= PASS, begun = !boss && Object.keys(r).length > 0;
-  const rows = boss ? [] : [['cards', 'books', 'คำศัพท์', Math.min(3, WORDS4.filter(a => r[a]).length), 'ทำแล้ว'], ['gram', 'puzzle-piece', 'ไวยากรณ์', r.gram || 0, 'ได้ดาว'], ['talk', 'studio-microphone', 'ฝึกพูด', r.talk || 0, 'ได้ดาว'], ['write', 'writing-hand', 'แต่งประโยค', r.write || 0, 'ได้ดาว']], tile = WORDS4.includes(act) ? 'cards' : act;
-  if (act === 'bridge') rows.unshift(['bridge', GAME.bridge.art, GAME.bridge.name, r.bridge || 0, 'ได้ดาว']);
-  const does = a => a !== 'cards' ? a : tile === 'cards' ? act : WORDS4.find(x => !r[x]) || 'cards'; if (todo.id !== (c.id || c)) todo = { id: c.id || c, a: '' };
+  const won = boss && (S.boss[L.id] || 0) >= PASS;
+  const rows = boss ? [] : [['cards', 'joker', 'บัตรคำ', r.cards || 0, 'ได้ดาว'], ['gram', 'puzzle-piece', 'ไวยากรณ์', r.gram || 0, 'ได้ดาว'], ['talk', 'studio-microphone', 'ฝึกพูด', r.talk || 0, 'ได้ดาว'], ['write', 'writing-hand', 'แต่งประโยค', r.write || 0, 'ได้ดาว']];
+  if (todo.id !== (c.id || c)) todo = { id: c.id || c, a: '' };
   view.innerHTML = `<div class="tday"><div class="heroz">${todayHero()}<button type="button" class="fitb" id="td-fit">${ic('fit')}เปลี่ยนชุด</button><button type="button" class="fitb talkb" id="td-chat" aria-label="คุยกับเหมียว">${ic('chat')}คุยกัน</button></div><div class="stack up">
     ${S.place.ts ? '' : `<button type="button" class="pan rvw lvl1" id="td-pl">${pic('graduation-cap')}<span><b>วัดระดับก่อนเริ่มเรียน</b><small>${was ? `ทำค้างไว้ที่ข้อ ${was.log.length + 1} แตะเพื่อทำต่อ` : 'จะได้เริ่มเรียนตรงระดับที่พอดี'}</small></span>${ic('next')}</button>`}
     <section class="pan"><div class="line1"><div><span class="lchip" style="--c:${GUIDE[L.id].color}">${L.code} · ${boss ? 'ท้ายระดับ' : `บทที่ ${c.n}`}</span><h2>${boss ? `ด่านทดสอบ ${L.code}` : esc(c.th)}</h2></div><span class="mins">${ic('clock')}ราว 5 นาที</span></div>
       ${boss ? `<button type="button" class="btn wide" id="td-go">${won ? 'ทดสอบอีกครั้ง' : 'เริ่มทดสอบ'}</button><p class="hint mid">${QUIZ} ข้อ ผ่านที่ ${PASS} ข้อ</p>`
-    : `<div class="todo" role="radiogroup" aria-label="เลือกกิจกรรมของบทนี้">${rows.map(([a, art, t, n, say]) => `<label id="td-${a}"><input type="radio" name="td" value="${a}" ${todo.a === a ? 'checked' : ''}>${pic(art)}<span><b>${t}</b>${dots(n, say)}</span>${a === tile ? `<em>${begun ? 'ถัดไป' : 'แนะนำ'}</em>` : ''}</label>`).join('')}</div>
+    : `<div class="todo" role="radiogroup" aria-label="เลือกกิจกรรมของบทนี้">${rows.map(([a, art, t, n, say]) => `<label id="td-${a}"><input type="radio" name="td" value="${a}" ${todo.a === a ? 'checked' : ''}>${pic(art)}<span><b>${t}</b>${a === 'cards' ? '<small>เรียนจบ บทถัดไปเปิดทันที</small>' : ''}${dots(n, say)}</span>${a === 'cards' ? '<em>เริ่มที่นี่</em>' : ''}</label>`).join('')}</div>
       <p class="hint mid" id="td-how" aria-live="polite"></p><button type="button" class="btn wide" id="td-go"></button>`}</section>
     <nav class="goto" aria-label="ทางลัด">${[['grammar', 'puzzle-piece', 'ไวยากรณ์'], ['novel', 'open-book', 'นิยาย'], ['toeic', 'headphone', 'TOEIC'], ['words', 'magnifying-glass-tilted-left', 'คลังคำ']].map(([k, a, t]) => `<button type="button" data-go="${k}"><span>${pic(a)}</span>${t}</button>`).join('')}</nav>
     ${due ? `<button type="button" class="pan rvw" id="td-rv">${pic('brain')}<span><b>ทบทวน ${due} คำ</b><small>ถึงเวลาทวนก่อนลืม</small></span>${ic('next')}</button>` : ''}
@@ -96,9 +91,9 @@ function drawToday() {
     $('.heroz b-scene').outerHTML = todayHero(); toast(`ชุด${FIT[todayFit()]}`); Meow.say('hi', $('.heroz b-scene'), 1500, 250);
   };
   $('#td-chat').onclick = () => { Sfx.tap(); Chat.open(); };
-  const say = () => { const a = todo.a && does(todo.a), b = $('#td-go'); b.disabled = !a; b.textContent = a ? `ยืนยัน เริ่ม${GAME[a].name}` : 'เลือกกิจกรรมก่อน'; $('#td-how').textContent = a ? GAME[a].how : 'แตะเลือกหนึ่งอย่าง แล้วกดยืนยันเพื่อเริ่ม'; };
+  const say = () => { const a = todo.a, b = $('#td-go'); b.disabled = !a; b.textContent = a ? `ยืนยัน เริ่ม${GAME[a].name}` : 'เลือกกิจกรรมก่อน'; $('#td-how').textContent = a ? GAME[a].how : 'แตะเลือกหนึ่งอย่าง แล้วกดยืนยันเพื่อเริ่ม'; };
   if (!boss) { say(); $('.todo', view).onchange = e => { todo.a = e.target.value; Sfx.tap(); say(); }; }
-  $('#td-go').onclick = () => { Sfx.tap(); if (boss) return bossSheet(L); const a = todo.a && does(todo.a); if (a) { todo.a = ''; startLesson(c, a); } };
+  $('#td-go').onclick = () => { Sfx.tap(); if (boss) return bossSheet(L); const a = todo.a; if (a) { todo.a = ''; startLesson(c, a); } };
   if (due) $('#td-rv').onclick = () => { Sfx.tap(); sureSheet({ img: pic('brain'), head: 'ทบทวน', name: `ทบทวน ${Math.min(SET, due)} คำ`, line: 'คำที่ถึงเวลาทวนก่อนลืม', facts: due > SET ? [`รอทวนทั้งหมด ${due} คำ`] : ['ราว 3 นาที'], ok: 'ยืนยัน เริ่มทบทวน', go: () => startReview() }); };
   if (ev) $('#td-ev').onclick = () => { Sfx.tap(); const a = nextAct(ev); sureSheet({ img: Ev.img(ev, 'cov evc'), head: `ชีวิตประจำวัน ${ev.level.toUpperCase()} · ชุดที่ ${ev.n}`, name: ev.th, line: GAME[a].how, facts: [GAME[a].name, `${ev.words.length} คำ`], ok: `ยืนยัน เริ่ม${GAME[a].name}`, go: () => startLesson(ev, a) }); };
   if ($('#td-pl')) $('#td-pl').onclick = placeSheet;
@@ -115,13 +110,13 @@ function drawMap(keep) {
   const li = LEVELS.indexOf(L), H = BASE + STEP * 8 + TOP, open = P.levelOpen(li), done = (S.boss[L.id] || 0) >= PASS;
     const spots = L.lessons.map((l, i) => {
       const s = P.stars(l.id), ok = P.open(l);
-      return `<div class="spot" style="bottom:${BASE + STEP * i}px;--sx:${spotX(i).toFixed(3)}" data-spot="${l.id}"><button type="button" id="spot-${l.id}" class="disc ${ok ? '' : 'shut'} ${l.id === curId ? 'now' : ''} ${s >= NEED ? 'done' : ''}" aria-label="บทที่ ${l.n} ${l.th} ${ok ? s + ' จาก 15 ดาว' : 'ยังไม่เปิด'}">
+      return `<div class="spot" style="bottom:${BASE + STEP * i}px;--sx:${spotX(i).toFixed(3)}" data-spot="${l.id}"><button type="button" id="spot-${l.id}" class="disc ${ok ? '' : 'shut'} ${l.id === curId ? 'now' : ''} ${P.finished(l.id) ? 'done' : ''}" aria-label="บทที่ ${l.n} ${l.th} ${ok ? s + ' จาก 15 ดาว' : 'ยังไม่เปิด'}">
         <svg class="ringp" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${s / 15 * 100} 100"/></svg>${pic(l.words[0].art)}${ok ? '' : `<i>${pic('locked')}</i>`}</button><span class="lab">${l.n}. ${esc(l.th)}</span></div>`;
     }).join('');
     const world = `<section class="world ${open ? '' : 'far'}" id="land-${L.id}" style="height:${H}px" aria-label="ระดับ ${L.code}">${land(L.id)}<svg class="path" aria-hidden="true"></svg>${spots}
       <div class="spot boss" style="bottom:${BASE + STEP * 8 + 10}px;--sx:0" data-spot="${L.id}-boss"><button type="button" id="spot-${L.id}-boss" class="disc ${curId === L.id + '-boss' ? 'now' : ''} ${done ? 'done' : ''}" aria-label="ด่านทดสอบ ${L.code}">${pic(done ? '1st-place-medal' : 'trophy')}</button><span class="lab">ด่านทดสอบ ${L.code}</span></div>
       <button type="button" class="sign" id="sign-${L.id}" style="--c:${GUIDE[L.id].color}" aria-label="ระดับ ${L.code} ${GUIDE[L.id].hard} ดูรายละเอียด"><b>${L.code}</b><span>${L.name}<small>${GUIDE[L.id].hard} · ดูรายละเอียด</small></span>${hardBars(li)}</button></section>`;
-  const l = open && L.lessons.find(x => P.open(x) && P.stars(x.id) < NEED), go = !open ? `วัดระดับเพื่อเปิด ${L.code}` : l ? `${Object.keys(S.les[l.id] || {}).length ? 'เรียนต่อบทที่' : 'เริ่มบทที่'} ${l.n}` : done ? '' : `ทำด่านทดสอบ ${L.code}`;
+  const l = open && L.lessons.find(x => P.open(x) && !P.finished(x.id)), go = !open ? `วัดระดับเพื่อเปิด ${L.code}` : l ? `${Object.keys(S.les[l.id] || {}).length ? 'เรียนต่อบทที่' : 'เริ่มบทที่'} ${l.n}` : done ? '' : `ทำด่านทดสอบ ${L.code}`;
   view.innerHTML = `<div class="head">${pathBar()}<div class="lvs" role="group" aria-label="ระดับ">${LEVELS.map((x, i) => `<button type="button" id="go-${x.id}" data-lev="${x.id}" class="${P.levelOpen(i) ? '' : 'shut'}" aria-pressed="${x === L}">${x.code}</button>`).join('')}</div></div>${world}${go ? `<div class="stick"><button type="button" class="btn wide" id="map-go">${go}</button></div>` : ''}${mine === lev ? `<div id="hero">${mascot('idle', 'explorer')}</div>` : ''}`;
   if (go) $('#map-go').onclick = () => { Sfx.tap(); !open ? placeSheet() : l ? lessonSheet(l) : bossSheet(L); };
   $$('.path', view).forEach(drawPath);
@@ -159,7 +154,7 @@ view.addEventListener('click', e => {
   if (P.open(l)) return lessonSheet(l);
   shake(d);
   const i = LEVELS.findIndex(L => L.id === l.level);
-  toast(P.levelOpen(i) ? `เก็บให้ได้ ${NEED} ดาวในบทที่ ${l.n - 1} เพื่อเปิดบทนี้` : `ผ่านด่านทดสอบ ${LEVELS[i - 1].code} หรือวัดระดับ เพื่อเปิดระดับ ${LEVELS[i].code}`);
+  toast(P.levelOpen(i) ? `เรียนบัตรคำบทที่ ${l.n - 1} ให้จบ แล้วบทนี้จะเปิด` : `เรียนบัตรคำ ${LEVELS[i - 1].code} ให้ครบทุกบท หรือวัดระดับ เพื่อเปิดระดับ ${LEVELS[i].code}`);
 });
 
 /* ---------- แผ่นรายละเอียดบท ---------- */
@@ -201,7 +196,7 @@ function lessonSheet(l) {
     <p class="tip">${esc(l.tip)}</p>
     <p class="hint" id="act-h">แตะเลือกกิจกรรม แล้วกดยืนยันเพื่อเริ่ม</p><div class="acts pick1" role="radiogroup" aria-labelledby="act-h">${flow(l).map(a => `<label id="act-${a}"><input type="radio" name="act" value="${a}" ${a === next ? 'checked' : ''}>${pic(GAME[a].art)}<span><b>${GAME[a].name}</b><small>${GAME[a].how}</small></span>${starRow(r[a] || 0)}${a === next ? `<em>${Object.keys(r).length ? 'ถัดไป' : 'แนะนำ'}</em>` : ''}</label>`).join('')}</div>
     ${Gl.forLesson(l.id).map(t => `<button type="button" class="glk" data-gl="${t.id}">${Gl.img(t)}<span><small>อ่านหลักไวยากรณ์ที่ใช้ในบทนี้</small><b>${esc(t.th)}</b></span>${ic('next')}</button>`).join('')}
-    <p class="hint">${s >= NEED || l.level === 'tc' || l.ev ? `ได้ ${s} จาก 15 ดาว` : `ได้ ${s} ดาว อีก ${NEED - s} ดาวจะเปิดบทถัดไป`}</p>
+    <p class="hint">${P.finished(l.id) || l.level === 'tc' || l.ev ? `ได้ ${s} จาก 15 ดาว` : 'จบบัตรคำแล้วไปต่อได้เลย กิจกรรมอื่นเป็นของเสริม'}</p>
     <button type="button" class="btn wide" id="act-go"></button>`);
   const got = () => $('.pick1 input:checked', sheet).value, say = () => { const a = got(); $('#act-go').textContent = `ยืนยัน ${r[a] ? 'เล่นซ้ำ' : 'เริ่ม'}${GAME[a].name}`; }; say();
   $('.pick1', sheet).onchange = () => { Sfx.tap(); say(); };
@@ -309,7 +304,7 @@ function welcome() {
 function bossSheet(L) {
   const best = S.boss[L.id] || 0, i = LEVELS.indexOf(L);
   openSheet(`<header>${pic(best >= PASS ? '1st-place-medal' : 'trophy')}<div><h2>ด่านทดสอบ ${L.code}</h2><p>${QUIZ} ข้อ ผ่านที่ ${PASS} ข้อ</p></div></header>
-    <p class="tip">ตอบถูกแต่ละข้อ บอลลูนของน้องเหมียวจะลอยสูงขึ้น ถ้าผ่านจะ${LEVELS[i + 1] ? `เปิดระดับ ${LEVELS[i + 1].code}` : 'ได้เหรียญของระดับสูงสุด'} ถ้ารู้คำระดับนี้อยู่แล้ว สอบข้ามได้เลยโดยไม่ต้องเรียนครบทุกบท</p>
+    <p class="tip">ตอบถูกแต่ละข้อ บอลลูนของน้องเหมียวจะลอยสูงขึ้น ถ้าผ่านจะ${LEVELS[i + 1] ? `เปิดระดับ ${LEVELS[i + 1].code}` : 'ได้เหรียญของระดับสูงสุด'} ไม่บังคับ เรียนบัตรคำครบทุกบทก็ไปต่อได้ ถ้ารู้คำระดับนี้อยู่แล้ว สอบข้ามได้เลย</p>
     ${best ? `<p class="hint">คะแนนดีที่สุด ${best} จาก ${QUIZ}</p>` : ''}
     <button type="button" class="btn wide" id="boss-go">เริ่มทดสอบ</button>`);
   $('#boss-go').onclick = () => { sheet.close(); startBoss(L); };
@@ -363,13 +358,16 @@ function result({ head, line, stars, xp, main, second, sad, extra = '' }) {
 }
 function startLesson(l, act) {
   run(act, GAME[act].name, act === 'cards' ? l.words : shuffle(l.words), r => {
-    const before = P.stars(l.id), left = flow(l); P.setStars(l.id, act, r.stars);
-    const now = P.stars(l.id), nl = l.ev ? Ev.after(l) : LESSONS[LESSONS.indexOf(l) + 1], opened = !l.ev && before < NEED && now >= NEED;
-    const due = P.due().length, k = left.find(a => !S.les[l.id][a]), back = backTo();
+    // บทหรือชุดต่อไปมาก่อนเสมอ ศัพท์ TOEIC ไม่มีบทต่อ
+    const list = l.ev ? EV_SETS : LESSONS, at = list.indexOf(l), nl = at < 0 ? null : list[at + 1], was = nl && (l.ev || P.open(nl)); P.setStars(l.id, act, r.stars);
+    const can = nl && (l.ev || P.open(nl)), opened = can && !was, on = can && P.finished(l.id) && !S.les[nl.id]?.cards;
+    const due = P.due().length, k = flow(l).find(a => !S.les[l.id][a]), back = [backTo(), leave];
+    const more = k && [k === 'cards' ? 'เรียนบัตรคำของบทนี้' : `ฝึกเสริม ${GAME[k].name}`, () => startLesson(l, k)];
+    const go = on && [`${l.ev ? 'ชุดต่อไป' : nl.level === l.level ? `บทที่ ${nl.n}` : `ไปต่อ ${nl.level.toUpperCase()}`} ${nl.th}`, () => { if (l.ev) dayLevel = nl.level; startLesson(nl, 'cards'); }];
+    const first = k === 'cards' ? more : go || back, rv = due && [`ทวน ${Math.min(SET, due)} คำที่ถึงเวลาทอง`, () => startReview()];
     result({
-      head: r.stars === 3 ? 'เยี่ยมไปเลย' : r.stars === 2 ? 'ทำได้ดีมาก' : 'ผ่านแล้ว', line: r.line + (act === 'cards' && !due ? ` · ทวนรอบหน้า ${nextDue()}` : '') + (opened && nl?.level === l.level ? ` · เปิดบท “${nl.th}” แล้ว` : ''), stars: r.stars, xp: 10 + r.stars * 5,
-      main: k ? [`ต่อด้วย ${GAME[k].name}`, () => startLesson(l, k)] : l.ev && nl ? [`ชุดต่อไป ${nl.th}`, () => { dayLevel = nl.level; startLesson(nl, 'cards'); }] : [back, leave],
-      second: due ? [`ทวน ${Math.min(SET, due)} คำที่ถึงเวลาทอง`, () => startReview()] : k ? [back, leave] : ['เล่นอีกครั้ง', () => startLesson(l, act)],
+      head: r.stars === 3 ? 'เยี่ยมไปเลย' : r.stars === 2 ? 'ทำได้ดีมาก' : 'ผ่านแล้ว', line: r.line + (act === 'cards' && !due ? ` · ทวนรอบหน้า ${nextDue()}` : '') + (opened ? ` · เปิด${nl.level === l.level ? `บท “${nl.th}”` : `ระดับ ${nl.level.toUpperCase()}`} แล้ว` : ''), stars: r.stars, xp: 10 + r.stars * 5,
+      main: first, second: rv || (more && first !== more ? more : first !== back ? back : ['เล่นอีกครั้ง', () => startLesson(l, act)]),
     });
   });
 }
@@ -472,7 +470,7 @@ function mixTopics(lv) {
 const Ev = {
   sets: lv => EVERYDAY.find(L => L.id === lv).sets,
   got: l => P.stars(l.id),
-  done: l => ['cards', 'pop'].every(a => S.les[l.id]?.[a]),   // รู้จักคำแล้วและฟังออกแล้ว
+  done: l => !!S.les[l.id]?.cards,   // จบบัตรคำแล้ว เกมเป็นของเสริม
   after: l => EV_SETS[EV_SETS.indexOf(l) + 1],
   level: () => EVERYDAY[Math.min(myLevel(), EVERYDAY.length - 1)].id,
   // ชุดที่ควรเรียนต่อ: ชุดที่ทำค้างไว้ก่อน แล้วค่อยเริ่มชุดใหม่ในระดับของผู้เรียน ครบแล้วขยับไปชุดที่ยังเหลือ
@@ -528,7 +526,7 @@ function startNovel(c) {
     const nx = Novel.next(c), left = c.words.filter(w => !S.w[w.id]).length, on = nx ? [`อ่านตอนที่ ${nx.n} ${nx.th}`, () => startNovel(nx)] : [backTo(), leave];
     S.nv[c.key] = Math.max(S.nv[c.key] || 0, r.stars); S.nvAt = { k: (nx || c).key, i: 0, ts: Date.now() }; Store.save();
     result({ head: nx ? `จบตอนที่ ${c.n}` : `จบเรื่อง ${c.book.th}`, stars: r.stars, xp: 15 + r.right * 5, line: `ตอบถูก ${r.right} จาก ${c.quiz.length} ข้อ`,
-      extra: `<div class="card2 kw"><p><b>คำเด่นในตอนนี้</b></p><ul>${c.words.map(w => `<li>${pic(w.art)}<b class="eng">${esc(w.en)}</b><span>${esc(w.th)}</span></li>`).join('')}</ul></div>`,
+      extra: `<div class="card2 kw"><p><b>คำเด่นในตอนนี้</b></p><ul>${c.words.map(w => `<li>${pic(w.art)}<b class="eng">${esc(w.en)}</b><span>${esc(w.th)}</span>${Pos.tag(w)}</li>`).join('')}</ul></div>`,
       main: left ? [`ฝึก ${c.words.length} คำนี้ด้วยบัตรคำ`, () => novelCards(c, on)] : on, second: left ? on : nx ? [backTo(), leave] : null });
   });
 }
@@ -611,7 +609,7 @@ function reviewMock(us) {
 }
 
 /* ---------- คลังคำ ---------- */
-const row = w => `<li><button type="button" class="wd" data-say="${w.id}w" aria-label="ฟัง ${esc(w.en)}">${pic(w.art)}</button><div><p><b class="eng">${esc(w.en)}</b> ${esc(w.th)}</p><button type="button" class="ex" data-say="${w.id}s">${esc(w.s)}</button><small>${esc(w.sth)}</small></div></li>`;
+const row = w => `<li><button type="button" class="wd" data-say="${w.id}w" aria-label="ฟัง ${esc(w.en)}">${pic(w.art)}</button><div><p><b class="eng">${esc(w.en)}</b> ${esc(w.th)} ${Pos.tag(w)}</p><button type="button" class="ex" data-say="${w.id}s">${esc(w.s)}</button><small>${esc(w.sth)}</small></div></li>`;
 view.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (!b) return; const k = b.dataset.say; Voice.say(BY_ID[k.slice(0, -1)], k.slice(-1)); anim(b, { transform: ['scale(1)', 'scale(1.06)', 'scale(1)'] }, 240); });
 const PACKS = [...LEVELS, { id: 'ev', code: 'ชีวิตประจำวัน' }, TC];
 // ผลค้นหา: ตรงทั้งคำมาก่อน ตามด้วยขึ้นต้นตรงกัน มีคำนี้อยู่ข้างใน แล้วค่อยเป็นคำที่เจอในประโยค
@@ -619,7 +617,7 @@ const hits = q => WORDS.map((w, i) => { const en = w.en.toLowerCase(), th = w.th
 let evWords = null, watch = null;
 function drawWords() {
   wordLevel ||= LEVELS[LEVELS.findLastIndex((L, i) => P.levelOpen(i))].id; evWords ||= Ev.level();
-  view.innerHTML = `${packBar()}<div class="page"><p class="hint">แตะภาพเพื่อฟังคำ แตะประโยคเพื่อฟังทั้งประโยค</p>
+  view.innerHTML = `${packBar()}<div class="page"><p class="hint">แตะภาพเพื่อฟังคำ แตะประโยคเพื่อฟังทั้งประโยค แตะป้ายสีเพื่อดูว่าเป็นคำชนิดไหน</p>
     <input id="find" type="search" placeholder="ค้นหาคำอังกฤษหรือไทย" autocomplete="off" value="${esc(query)}" aria-label="ค้นหาคำ">
     <div class="seg" id="wd-lv" role="group" aria-label="ระดับ">${PACKS.map(L => `<button type="button" data-lv="${L.id}">${L.code}</button>`).join('')}</div>
     <div class="prts" id="wd-ev" role="group" aria-label="ระดับของคำในชีวิตประจำวัน">${EVERYDAY.map(L => `<button type="button" data-ew="${L.id}">${L.id.toUpperCase()}</button>`).join('')}</div><div id="found"></div></div>`;

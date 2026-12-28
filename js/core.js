@@ -12,7 +12,7 @@ const pic = (name, cls = '') => {
 };
 // ไอคอนเส้น ใช้คู่กับปุ่ม
 const LINE = { fit: '<path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', next: '<path d="M9 5l7 7-7 7"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', next: '<path d="M9 5l7 7-7 7"/>', back: '<path d="M15 5l-7 7 7 7"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', send: '<path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5"/>', say: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/>', chat: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01"/>',
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${LINE[n]}</svg>`;
@@ -180,7 +180,7 @@ const Sfx = {
 /* ---------- ความก้าวหน้า ---------- */
 const KEY = 'nguang.v1';
 const ACTS = ['cards', 'pop', 'match', 'spell', 'bridge'];
-const NEED = 6;              // ดาวที่ต้องได้เพื่อเปิดบทถัดไป (เต็ม 15)
+const NEED = 6;              // เกณฑ์ดาวแบบเดิม เก็บไว้ให้คนที่เคยเปิดบทด้วยเกมยังเปิดอยู่
 const PASS = 12, QUIZ = 15;  // เกณฑ์ผ่านด่านทดสอบ
 const today = () => Mem.dayOf(Date.now());
 const blank = (epoch = 0) => ({ epoch, les: {}, boss: {}, w: {}, days: {}, place: { start: -1, open: 0, right: 0, asked: 0, ts: 0, hist: [] }, tc: { tests: [], parts: {} }, nv: {}, nvAt: null, gl: {}, set: { goal: 50, sfx: true, bgm: 1, ts: 0 } });
@@ -272,18 +272,21 @@ const P = {
   stars: id => Math.min(15, [...ACTS, 'gram', 'talk', 'write'].reduce((n, a) => n + (S.les[id]?.[a] || 0), 0)),
   setStars(id, act, n) { const l = S.les[id] ||= {}; const up = n > (l[act] || 0); if (up) l[act] = n; Store.save(); return up; },
   passed: i => LEVELS.some((L, j) => j >= i && (S.boss[L.id] || 0) >= PASS),
-  levelOpen: i => i <= S.place.open || P.passed(i - 1),
+  // จบบทเมื่อเรียนบัตรคำครบชุด เกมและกิจกรรมอื่นเป็นของเสริม ไม่ต้องเล่นก็ไปต่อได้
+  finished: id => !!S.les[id]?.cards || P.stars(id) >= NEED,
+  // ระดับถัดไปเปิดเมื่อจบทุกบทของระดับก่อน หรือผ่านด่านทดสอบเพื่อข้าม
+  levelOpen: i => i <= S.place.open || P.passed(i - 1) || LEVELS[i - 1].lessons.every(l => P.finished(l.id)),
   isNew: () => !S.place.ts && !P.xp() && !Object.keys(S.les).length && !Object.keys(S.boss).length,
   open(l) {
     if (l.level === 'tc') return true;
     const i = LEVELS.findIndex(L => L.id === l.level);
     if (P.passed(i) || i < S.place.open) return true;
-    return P.levelOpen(i) && (l.n === 1 || P.stars(`${l.level}-${l.n - 1}`) >= NEED);
+    return P.levelOpen(i) && (l.n === 1 || P.finished(`${l.level}-${l.n - 1}`));
   },
-  // บทที่ควรเรียนต่อ: บทแรกที่เปิดแล้วแต่ดาวยังไม่ถึงเกณฑ์ ของระดับสูงสุดที่เปิด
+  // บทที่ควรเรียนต่อ: บทแรกที่เปิดแล้วแต่ยังไม่จบบัตรคำ ของระดับสูงสุดที่เปิด
   current() {
     const top = LEVELS.findLastIndex((L, i) => P.levelOpen(i));
-    return LEVELS[top].lessons.find(l => P.open(l) && P.stars(l.id) < NEED) || LEVELS[top].id + '-boss';
+    return LEVELS[top].lessons.find(l => P.open(l) && !P.finished(l.id)) || LEVELS[top].id + '-boss';
   },
   // จังหวะทวนอยู่ใน memory.js · g: 1 ลืม, 2 เกือบลืม, 3 จำได้
   rate(w, g) { S.w[w.id] = Mem.rate(S.w[w.id], g); Store.save(); },
