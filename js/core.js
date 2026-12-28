@@ -230,8 +230,12 @@ const Pack = {
 const Store = {
   where: 'local', doc: null, cloud: null, timer: 0, busy: false,
   onSave: null,   // cloud.js ใช้ส่งขึ้นบัญชีบนเว็บ
+  stale: () => false, // cloud.js บอกว่าแท็บอื่นเปลี่ยนบัญชีไปแล้ว ห้ามเขียนข้อมูลของบัญชีเดิมทับ
+  raw: null, back: 0,
   save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+    if (this.stale()) return;
+    try { const old = localStorage.getItem(KEY); if (old && old !== this.raw) S = merge(S, JSON.parse(old)); } catch {} // แท็บอื่นเพิ่งบันทึก
+    try { localStorage.setItem(KEY, this.raw = JSON.stringify(S)); } catch {}
     clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1200);
     this.onSave?.();
   },
@@ -263,6 +267,14 @@ const Store = {
     if (this.where === 'cloud' && stable(merge(this.cloud, S)) !== stable(this.cloud)) this.save();
   },
 };
+
+// เปิดไว้หลายแท็บ: อีกแท็บบันทึกอะไรให้รวมเข้ามาด้วย จะได้ไม่เขียนทับกัน
+addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue || Store.stale()) return;
+  try { const next = merge(S, JSON.parse(e.newValue)); if (stable(next) !== stable(S)) { S = next; Store.moved?.(true); }
+    // สองแท็บบันทึกพร้อมกัน ฝั่งที่เขียนก่อนอาจถูกทับ: ของแท็บนี้ที่ยังไม่อยู่ในนั้นให้เขียนคืน
+    if (stable(merge(blank(), JSON.parse(e.newValue))) !== stable(S)) { clearTimeout(Store.back); Store.back = setTimeout(() => Store.save(), 400); } } catch {}
+});
 
 const P = {
   addXp(n) { const d = today(); S.days[d] = (S.days[d] || 0) + n; Store.save(); },

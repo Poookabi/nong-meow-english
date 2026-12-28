@@ -79,7 +79,7 @@ Games.write = (stage, words, api) => {
       if (own) {
         const c = Wr.own(t, w), ok = c.every(x => x[0]); tries++; ok ? Sfx.good() : Sfx.bad(); if (ok) Fx.at(box, 16);
         say(out, ok ? 'good' : '', `<b>${ok ? 'รูปประโยคครบแล้ว' : 'เกือบแล้ว ลองปรับอีกนิด'}</b><ul class="tick">${c.map(([y, n]) => `<li class="${y ? 'ok' : ''}">${ic(y ? 'check' : 'x')}${esc(n)}</li>`).join('')}</ul>${ok ? `<small>เหมียวเช็กให้ได้เท่านี้ ลองเทียบไวยากรณ์กับตัวอย่างอีกที</small>${model}${helper()}` : ''}`);
-        if (ok) end(3); else if (tries > 1) { const b = $('#wr-hint', stage); b.textContent = 'ข้ามไปก่อน'; b.dataset.skip = 1; } return;
+        if (ok) end(3); else if (tries > 1) { const b = $('#wr-hint', stage); b.textContent = 'ข้ามไปก่อน'; b.dataset.skip = 1; b.disabled = false; } return;
       }
       const d = Wr.diff(t, w.s); tries++;
       if (d.ok) { Sfx.good(); Fx.at(box, 18); say(out, 'good', `<b>${tries === 1 && !hints ? 'ถูกต้อง เขียนได้เองเลย' : 'ถูกต้อง'}</b>${model}`); Voice.say(w, 's'); return end(tries === 1 && hints < 2 ? 3 : 2); }

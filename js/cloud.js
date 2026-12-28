@@ -12,13 +12,16 @@ const Cloud = {
   had: null,               // บัญชีนี้มีความก้าวหน้าเก็บไว้อยู่แล้วหรือไม่
   changed: () => {},       // app.js วาดหน้าจอใหม่
   failed: () => {},        // app.js แจ้งเมื่อเข้าสู่ระบบไม่สำเร็จ
+  expired: () => {},       // app.js แจ้งเมื่อเซสชันหมดอายุ ต้องเข้าสู่ระบบใหม่
+  signing: false,          // กำลังแลกโค้ดจาก Google ห้ามโหลดหน้าใหม่ตอนนี้
+  mine: null,              // เจ้าของข้อมูลที่แท็บนี้ถืออยู่
 
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   put(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   get user() { return this.on ? this.get('nguang.auth')?.user || null : null; },
 
   call(path, { headers, ...o } = {}) {
-    return fetch(this.url + path, { cache: 'no-store', ...o, headers: { apikey: this.key, 'Content-Type': 'application/json', ...headers } });
+    return fetch(this.url + path, { cache: 'no-store', signal: AbortSignal.timeout?.(45000), ...o, headers: { apikey: this.key, 'Content-Type': 'application/json', ...headers } });
   },
 
   async login() {
@@ -40,11 +43,12 @@ const Cloud = {
     history.replaceState(history.state, '', location.pathname + location.hash);
     const verifier = this.get('nguang.pkce'); this.put('nguang.pkce', null);
     if (!code || !verifier) return this.failed();
+    this.signing = true;
     try {
       const r = await this.call('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
       if (!r.ok) return this.failed();
       this.keep(await r.json()); this.fresh = true;
-    } catch { this.failed(); }
+    } catch { this.failed(); } finally { this.signing = false; }
   },
 
   async token() {
@@ -55,32 +59,39 @@ const Cloud = {
     // อีกแท็บอาจต่ออายุไปก่อนแล้ว จึงดูของในเครื่องอีกครั้งก่อนสรุปว่าหมดอายุ
     const now = this.get('nguang.auth');
     if (now && now.refresh !== s.refresh) return now.access;
-    if (r.status >= 400 && r.status < 500) { this.put('nguang.auth', null); return null; }
+    // ตัดเซสชันเฉพาะเมื่อเซิร์ฟเวอร์ปฏิเสธจริง 408 กับ 429 คือให้ลองใหม่ทีหลัง
+    if ([400, 401, 403, 404, 422].includes(r.status)) { this.put('nguang.auth', null); this.expired(); return null; }
     throw new Error('auth ' + r.status);
   },
 
-  async rest(path, o = {}) {
+  async rest(path, o = {}, again) {
     const t = await this.token(); if (!t) throw new Error('signed out');
     const r = await this.call('/rest/v1/' + path, { ...o, headers: { Authorization: 'Bearer ' + t, ...o.headers } });
+    if (r.status === 401) { const s = this.get('nguang.auth'); if (s?.access === t) this.put('nguang.auth', { ...s, until: 0 }); if (!again) return this.rest(path, o, true); } // โทเคนถูกยกเลิกก่อนกำหนด: ขอใหม่หนึ่งครั้ง
     if (!r.ok && r.status !== 409) throw new Error('rest ' + r.status);
     return r;
   },
 
   // ดึง รวม แล้วส่ง · rev กันสองเครื่องเขียนทับกัน ถ้าชนจะดึงมารวมใหม่
   async once() {
-    const id = this.user?.id; if (!id) return false;
+    const id = this.user?.id; if (!id || Store.stale()) return false;
     const row = (await (await this.rest(`progress?user_id=eq.${id}&select=data,rev`)).json())[0];
-    if (this.user?.id !== id) return false;   // ออกจากระบบระหว่างรอ
+    if (this.user?.id !== id || Store.stale()) return false;   // ออกจากระบบ หรือแท็บอื่นเปลี่ยนบัญชีระหว่างรอ
     this.had ??= !!row;
     const remote = row && merge(blank(), Pack.open(row.data)), owner = this.get('nguang.owner'), before = stable(S);
     if (owner && owner !== id) {
       // เครื่องนี้เก็บของบัญชีอื่นอยู่ ห้ามเอาไปปนกับบัญชีนี้
-      S = remote || blank(); Draft.set(null); Exam.set(null);
+      // พักของบัญชีเดิมไว้ก่อน เผื่อมีบทที่ยังส่งขึ้นไม่ได้ กลับมาเข้าบัญชีนั้นเมื่อไรค่อยรวมคืน
+      const was = this.get('nguang.was.' + id), raw = k => { try { return localStorage.getItem(k); } catch { return null; } };
+      this.put('nguang.was.' + owner, { s: S, pt: raw(Draft.key), tf: raw(Exam.key) });
+      S = was ? merge(was.s, remote || blank(was.s.epoch)) : remote || blank();
+      for (const [k, v] of [[Draft.key, was?.pt], [Exam.key, was?.tf]]) try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {}
+      this.put('nguang.was.' + id, null);
     } else if (remote) {
       // ผูกบัญชีครั้งแรก: รวมของในเครื่องกับของออนไลน์ ไม่ให้การ "เริ่มใหม่" เก่าของฝั่งใดลบอีกฝั่ง
       S = merge(owner ? S : { ...S, epoch: remote.epoch }, remote);
     }
-    this.put('nguang.owner', id);
+    this.mine = id; this.put('nguang.owner', id);
     if (stable(S) !== before) { this.put(KEY, S); this.changed(true); }
     const sent = merge(blank(), S);
     if (row && stable(sent) === stable(remote)) return false;
@@ -119,6 +130,10 @@ const Cloud = {
   async start() {
     if (!this.on) return;
     Store.onSave = () => this.later();
+    // อีกแท็บเข้าบัญชีอื่นไปแล้ว: แท็บนี้ถือข้อมูลของบัญชีเดิมอยู่ ต้องเปิดหน้าใหม่ ห้ามบันทึกหรือส่ง
+    this.mine = this.get('nguang.owner'); let gone = false;
+    Store.stale = () => { const o = this.get('nguang.owner'); if (!gone && this.mine && o && o !== this.mine) { gone = true; location.reload(); } else if (!this.mine) this.mine = o; return gone; };
+    addEventListener('storage', e => { if (e.key === 'nguang.owner') Store.stale(); });
     document.addEventListener('visibilitychange', () => this.sync());
     addEventListener('online', () => this.sync());
     await this.finish();

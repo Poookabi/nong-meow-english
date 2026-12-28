@@ -235,7 +235,7 @@ const Games = {
       await Voice.say(w); await wait(350); next();
     };
     bubs.onclick = e => hit(e.target.closest('.bub'));
-    api.keys(e => { if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey) { const free = $$('.bub:not(.used)', bubs), k = e.key.toLowerCase(); hit(free.find(b => b.textContent.toLowerCase() === k)); } });
+    api.keys(e => { if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey) { const free = $$('.bub:not(.used)', bubs), k = e.key.toLowerCase(); hit(free.find(b => b.textContent === want[at] && want[at].toLowerCase() === k) || free.find(b => b.textContent.toLowerCase() === k)); } });
     next();
   },
 

@@ -27,8 +27,8 @@ $('#tabs').onclick = e => {
 const enter = () => $$('.stack>*,.page>*', view).filter(e => !e.matches('.herop')).slice(0, 8).forEach((e, i) => anim(e, { transform: ['translateY(14px)', 'none'], opacity: [.3, 1] }, { duration: 220, delay: i * 22, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.3,1)' }));
 $('#goal').onclick = () => show('me');
 // คำที่ครบสิบนาทีระหว่างเปิดหน้าค้างไว้ต้องขึ้นมาเอง
-let dueWas = P.due().length;
-const tick = () => { if (playing || document.hidden) return; const n = P.due().length; if (n !== dueWas) { dueWas = n; ['review', 'today'].includes(page()) ? show(tab, true) : bars(); } };
+let dueWas = P.due().length, dayWas = today(); // ข้ามเที่ยงคืนก็ต้องเริ่มนับแต้มวันใหม่เอง
+const tick = () => { if (playing || document.hidden) return; const n = P.due().length, d = today(); if (n !== dueWas || d !== dayWas) { dueWas = n; dayWas = d; ['review', 'today'].includes(page()) ? show(tab, true) : bars(); } };
 setInterval(tick, 15000); document.addEventListener('visibilitychange', tick);
 
 // ปุ่มเปิดปิดเพลง อยู่บนแผนที่และหัวหน้าจอเกม
@@ -354,7 +354,7 @@ function run(kind, title, words, onDone) {
     progress(p) { const b = $('.bar', play); if (!b) return; b.setAttribute('aria-valuenow', Math.round(p * 100)); $('i', b).style.width = p * 100 + '%'; },
     quit(fn) { me.abort.signal.addEventListener('abort', fn); },
     keys(fn) { addEventListener('keydown', fn, { signal: me.abort.signal }); },
-    done(r) { if (alive()) { me.abort.abort(); onDone(r); } },
+    done(r) { if (alive() && !me.abort.signal.aborted) { me.abort.abort(); onDone(r); } },
   });
   if (!kind.quiet) { const off = Pal.mount(play, $('#stage'), typeof kind === 'function' && !kind.song || kind === 'place' ? 'scholar' : todayFit(), alive); me.abort.signal.addEventListener('abort', off); }
   anim(play, { transform: ['translateY(36px)', 'none'], opacity: [0, 1] }, { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' });
@@ -716,7 +716,7 @@ function drawMe() {
   $('#reset').onclick = () => {
     openSheet(`<header>${mascot('idle', 'rain')}<div><h2>ล้างความก้าวหน้า?</h2></div></header><p class="tip">ดาว แต้ม วันต่อเนื่อง และคำที่จำได้จะหายทั้งหมด และเรียกคืนไม่ได้</p><div class="two"><button type="button" class="btn ghost" id="rs-no">เก็บไว้</button><button type="button" class="btn" id="rs-yes">ล้างทั้งหมด</button></div>`);
     $('#rs-no').onclick = shut;
-    $('#rs-yes').onclick = () => { S = { ...blank(Date.now()), set: S.set }; Draft.set(null); Exam.set(null); lastSpot = lev = null; Store.save(); sheet.close(); show('today'); toast('เริ่มใหม่แล้ว'); };
+    $('#rs-yes').onclick = () => { S = { ...blank(Math.max(Date.now(), S.epoch + 1)), set: S.set }; Draft.set(null); Exam.set(null); lastSpot = lev = null; Store.save(); sheet.close(); show('today'); toast('เริ่มใหม่แล้ว'); };
   };
 }
 
@@ -748,7 +748,7 @@ function acctRows() {
 }
 
 /* ---------- แอปติดตั้งได้ ---------- */
-Pwa.busy = () => !!playing;
+Pwa.busy = () => !!playing || Cloud.signing;
 Pwa.changed = () => { const b = $('#fresh'); b.hidden = false; b.innerHTML = `${pic('sparkles')}<span>มีเวอร์ชันใหม่พร้อมใช้</span><em>อัปเดตเลย</em>`; if (tab === 'me' && !playing) appRows(); };
 $('#fresh').onclick = () => { $('#fresh em').textContent = 'กำลังอัปเดต'; Pwa.apply(); };
 async function appRows() {
@@ -775,19 +775,24 @@ const start = d => { if (d?.seg) seg = d.seg; if (d?.pack) pack = d.pack; show(S
 window.claude?.hot?.snapshot?.(() => ({ tab, seg, pack }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 document.fonts?.ready.then(() => { if (page() === 'map' && $('#hero')) placeHero(lastSpot); });
+let late = false;
+const redo = () => { if (!late || playing || sheet.open) return; late = false; show(tab, page() !== 'map'); };
+sheet.addEventListener('close', redo); view.addEventListener('focusout', e => { if (e.target.id === 'find') setTimeout(redo, 250); });
 const synced = changed => {
   // ข้อมูลจากบัญชีมาถึงหลังเปิดหน้าทักทาย: ถ้าเคยเรียนแล้วให้ปิดไป
   if (sheet.open && $('#hi-ok') && !P.isNew()) sheet.close();
   if (changed) lev = null;
-  if (!playing && !sheet.open && (changed || tab === 'me')) show(tab, page() !== 'map');
+  if (changed && !playing && (sheet.open || document.activeElement?.id === 'find')) late = true; // กำลังอ่านแผ่นหรือพิมพ์ค้นหาอยู่ ค่อยวาดเมื่อเสร็จ
+  else if (!playing && !sheet.open && (changed || tab === 'me')) show(tab, page() !== 'map');
   welcome();
 };
-Store.connect(synced);
+Store.connect(synced); Store.moved = synced;
 // บัญชีบนเว็บ: มีข้อมูลใหม่จากเครื่องอื่นให้วาดหน้าใหม่แบบเดียวกับใน Claude
 Cloud.changed = changed => { if (changed) synced(true); else if (tab === 'me' && !playing) acctRows(); };
 Cloud.failed = () => toast('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง');
+Cloud.expired = () => toast('บัญชีหลุดจากระบบแล้ว เข้าใหม่ได้ที่หน้าผลเรียน ความก้าวหน้ายังอยู่ในเครื่อง');
 // บนเว็บรอให้รู้สถานะบัญชีและดึงข้อมูลเสร็จก่อนค่อยทักทาย
-if (Cloud.on) Cloud.start().then(() => setTimeout(() => greetAccount() || welcome(), 300));
+if (Cloud.on) Cloud.start().then(() => { Pwa.settle(); setTimeout(() => { if (Cloud.fresh && Cloud.state === 'error') toast('เข้าสู่ระบบแล้ว แต่ยังบันทึกขึ้นบัญชีไม่ได้ จะลองใหม่ให้เอง'); greetAccount() || welcome(); }, 300); });
 else setTimeout(welcome, window.claude?.use ? 4000 : 300);
 Pwa.start();
 Chat.app = { todayFit, FIT, myLevel };
