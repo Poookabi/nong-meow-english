@@ -428,10 +428,12 @@ function drawReview() {
     ${due.length ? `<button type="button" class="btn" id="rv">เริ่มทบทวน ${Math.min(SET, due.length)} คำ</button>` : known.length ? '<button type="button" class="btn" id="rw">ฝึกคำที่ยังไม่แม่น</button>' : '<button type="button" class="btn" id="rm">เริ่มบทแรก</button>'}</div></div>
     ${known.length ? `<h3>คำของคุณอยู่ตรงไหนแล้ว</h3><div class="steps">${steps.map(([t, c]) => `<div><b>${c}</b><span>${t}</span><i style="width:${c / known.length * 100}%"></i></div>`).join('')}</div>
     <h3>นัดทวนที่รออยู่</h3><ul class="plan">${plan.map(([t, c], i) => `<li class="${i ? '' : 'on'}"><span>${t}</span><i><b style="width:${c / top * 100}%"></b></i><em>${c}</em></li>`).join('')}</ul>` : ''}
+    ${known.length && Remind.state === 'off' ? `<button type="button" class="pan rvw" id="rv-rm">${pic('bell')}<span><b>ให้เหมียวเตือนไหม</b><small>แจ้งเตือนเมื่อถึงเวลาทองของแต่ละคำ</small></span>${ic('next')}</button>` : ''}
     <button type="button" class="btn ghost wide" id="why">เวลาทองทำงานอย่างไร</button></div>`;
   if ($('#rv')) $('#rv').onclick = () => startReview();
   if ($('#rw')) $('#rw').onclick = () => startReview(weak);
   if ($('#rm')) $('#rm').onclick = () => show('map');
+  if ($('#rv-rm')) $('#rv-rm').onclick = () => { Sfx.tap(); sureSheet({ img: pic('bell'), head: 'แจ้งเตือน', name: 'เตือนตามเวลาทอง', line: 'เตือนตอนที่กำลังจะลืม ปิดได้ที่หน้าผลเรียน', facts: ['10 นาทีหลังเรียน', 'วันที่คำถึงนัด'], ok: 'เปิดแจ้งเตือน', go: remindOn }); };
   $('#why').onclick = goldSheet;
 }
 // ภาพประกอบหลักการ ไม่ใช่ข้อมูลของผู้เรียน
@@ -701,7 +703,7 @@ function drawMe() {
       <label for="catv">เสียงน้องเหมียว</label><input type="checkbox" role="switch" id="catv" ${Meow.on ? 'checked' : ''}>
       <p>ที่เก็บความก้าวหน้า</p><p class="where">${Store.where === 'cloud' ? 'บัญชี Claude ของคุณ เรียนต่อจากเครื่องไหนก็ได้' : Cloud.user ? 'บัญชี Google ของคุณ และเครื่องนี้' : 'เบราว์เซอร์ในเครื่องนี้'}</p>
       <p>เริ่มใหม่ทั้งหมด</p><button type="button" class="btn ghost" id="reset">ล้างความก้าวหน้า</button></div>
-    <h3>เตือนให้กลับมาเรียน</h3><section class="pan rmd">${pic('alarm-clock')}<div><p>ใส่นัดเรียนทุกวันลงในปฏิทิน แล้วมือถือจะเตือนเองตามเวลา</p><div class="seg" id="rm-at">${REMIND.map(([h, t]) => `<button type="button" data-h="${h}" aria-pressed="${remindAt() === h}">${t}<small>${h}</small></button>`).join('')}</div><div class="aud"><a class="btn" id="rm-g" target="_blank" rel="noopener">Google ปฏิทิน</a><button type="button" class="slow" id="rm-f" hidden>ปฏิทิน iPhone</button></div></div></section>
+    <h3>เตือนให้กลับมาทบทวน</h3><section class="pan rmd" id="rm">${pic('bell')}<div><p id="rm-say"></p><div class="aud" id="rm-do"></div><div class="rmc" id="rm-cal"><p class="hint" id="rm-or">หรือลงนัดเรียนทุกวันในปฏิทิน ตามเวลาที่เลือก</p><div class="seg" id="rm-at">${REMIND.map(([h, t]) => `<button type="button" data-h="${h}" aria-pressed="${remindAt() === h}">${t}<small>${h}</small></button>`).join('')}</div><div class="aud"><a class="slow" id="rm-g" target="_blank" rel="noopener">Google ปฏิทิน</a><button type="button" class="slow" id="rm-f" hidden>ปฏิทิน iPhone</button></div></div></div></section>
     <div id="app-set"></div>
     <div class="host"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
     <p class="hint">ภาพประกอบ Fluent Emoji โดย Microsoft (MIT)</p></div>`;
@@ -721,13 +723,36 @@ function drawMe() {
 }
 
 /* ---------- เตือนให้กลับมาเรียน ----------
-   หน้าเว็บเตือนเองตอนปิดอยู่ไม่ได้ จึงฝากไว้กับปฏิทินของผู้เรียน */
+   เว็บที่ล็อกอินแล้วส่งแจ้งเตือนได้เอง (js/remind.js) ที่อื่นฝากไว้กับปฏิทินของผู้เรียน */
 const REMIND = [['08:00', 'เช้า'], ['12:30', 'เที่ยง'], ['20:00', 'ค่ำ']], remindAt = () => S.set.at || '20:00';
 const remindDay = () => { const [h, m] = remindAt().split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); const two = n => String(n).padStart(2, '0'), f = x => `${x.getFullYear()}${two(x.getMonth() + 1)}${two(x.getDate())}T${two(x.getHours())}${two(x.getMinutes())}00`; return [f(d), f(new Date(+d + 6e5))]; };
 const remindText = () => ['เรียนอังกฤษกับน้องเหมียว', `วันละ ${S.set.goal} แต้มก็พอ${window.claude || !/^https?:/.test(location.protocol) ? '' : ' ' + location.origin + location.pathname}`];
+function remindDraw() {
+  const box = $('#rm'); if (!box) return; const st = Remind.state, act = $('#rm-do');
+  $('#rm-say').innerHTML = {
+    on: '<b>เปิดอยู่</b> เหมียวจะเตือนตามเวลาที่แต่ละคำต้องทบทวน คือ 10 นาทีหลังเรียน แล้ววันที่คำถึงนัด',
+    off: 'เหมียวจะเตือนตามเวลาที่แต่ละคำต้องทบทวน คือ 10 นาทีหลังเรียน แล้ววันที่คำถึงนัด แม้ปิดแอปอยู่',
+    login: 'เข้าสู่ระบบก่อน แล้วเหมียวจะเตือนได้แม้ปิดแอปอยู่',
+    home: 'บน iPhone ต้องเพิ่มแอปไว้หน้าจอโฮมก่อน กดปุ่มแชร์ใน Safari เลือก “เพิ่มไปยังหน้าจอโฮม” เปิดจากไอคอนนั้น แล้วกลับมาที่หน้านี้',
+    denied: Pwa.ios() ? 'เครื่องนี้ปิดแจ้งเตือนของแอปไว้ เปิดได้ที่ การตั้งค่า → การแจ้งเตือน → น้องเหมียว' : 'เบราว์เซอร์ปิดแจ้งเตือนของเว็บนี้ไว้ แตะไอคอนหน้าที่อยู่เว็บ แล้วอนุญาตการแจ้งเตือน',
+    none: 'ใส่นัดเรียนทุกวันลงในปฏิทิน แล้วมือถือจะเตือนเองตามเวลา',
+  }[st];
+  act.innerHTML = { on: '<button type="button" class="btn ghost" id="rm-try">ลองส่งดู</button><button type="button" class="slow" id="rm-off">ปิดแจ้งเตือน</button>', off: '<button type="button" class="btn" id="rm-on">เปิดแจ้งเตือน</button>', login: '<button type="button" class="btn" id="rm-in">เข้าสู่ระบบด้วย Google</button>' }[st] || '';
+  act.hidden = !act.innerHTML; $('#rm-cal').hidden = st === 'on'; $('#rm-or').hidden = st === 'none';
+  if ($('#rm-in')) $('#rm-in').onclick = () => Cloud.login();
+  for (const b of [$('#rm-on'), $('#rm-try')]) if (b) b.onclick = () => { b.disabled = true; b.textContent = 'รอสักครู่'; remindOn(); };
+  if ($('#rm-off')) $('#rm-off').onclick = async e => { e.currentTarget.disabled = true; await Remind.off(true); remindDraw(); toast('ปิดแจ้งเตือนแล้ว'); };
+}
+// ปุ่มเปิดอยู่ทั้งหน้าผลเรียนและหน้าทบทวน
+async function remindOn() {
+  const r = await Remind.on();
+  toast({ ok: 'ส่งแจ้งเตือนตัวอย่างแล้ว ลองดูที่เครื่อง', denied: 'เครื่องนี้ไม่อนุญาตแจ้งเตือน ดูวิธีเปิดได้ที่หน้าผลเรียน', skip: 'ยังไม่ได้เปิดแจ้งเตือน', error: 'ส่งแจ้งเตือนไม่ได้ ลองใหม่เมื่อมีเน็ต' }[r]);
+  remindDraw(); if (tab === 'review' && !playing && !sheet.open) show('review', true);
+}
 async function remindRow(set) {
+  remindDraw();
   const g = $('#rm-g'), file = $('#rm-f'), link = () => { const [a, b] = remindDay(), [t, d] = remindText(); g.href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: t, details: d, dates: `${a}/${b}`, recur: 'RRULE:FREQ=DAILY' }); }; link();
-  $('#rm-at').onclick = e => { const b = e.target.closest('button'); if (!b) return; Sfx.tap(); set({ at: b.dataset.h }); $$('#rm-at button').forEach(x => x.setAttribute('aria-pressed', x === b)); link(); };
+  $('#rm-at').onclick = e => { const b = e.target.closest('button'); if (!b) return; Sfx.tap(); set({ at: b.dataset.h }); $$('#rm-at button').forEach(x => x.setAttribute('aria-pressed', x === b)); link(); remindDraw(); };
   let save = null; if (window.claude) { try { save = await claude.use?.('downloads'); } catch {} } else save = { save: ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } };
   if (!save || !file.isConnected) return; file.hidden = false;
   file.onclick = async () => {
@@ -773,7 +798,11 @@ let tt; function toast(s) { const t = $('#toast'); t.textContent = s; t.classLis
 /* ---------- เริ่ม ---------- */
 const start = d => { if (d?.seg) seg = d.seg; if (d?.pack) pack = d.pack; show(SUB[d?.tab] || TABS.some(t => t[0] === d?.tab) ? d.tab : 'today'); };
 window.claude?.hot?.snapshot?.(() => ({ tab, seg, pack }));
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+// แตะแจ้งเตือน: เปิดแอปมาที่หน้าทบทวนเลย ถ้ากำลังเล่นอยู่ไม่ตัดกลางเกม
+const goReview = () => { if (!playing) { if (sheet.open) sheet.close(); show('review'); } };
+const noted = location.hash === '#review'; if (noted) history.replaceState(history.state, '', location.pathname + location.search);
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go === 'review') goReview(); });
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(noted ? { tab: 'review' } : window.claude?.hot?.data);
 document.fonts?.ready.then(() => { if (page() === 'map' && $('#hero')) placeHero(lastSpot); });
 let late = false;
 const redo = () => { if (!late || playing || sheet.open) return; late = false; show(tab, page() !== 'map'); };
@@ -788,11 +817,11 @@ const synced = changed => {
 };
 Store.connect(synced); Store.moved = synced;
 // บัญชีบนเว็บ: มีข้อมูลใหม่จากเครื่องอื่นให้วาดหน้าใหม่แบบเดียวกับใน Claude
-Cloud.changed = changed => { if (changed) synced(true); else if (tab === 'me' && !playing) acctRows(); };
+Cloud.changed = changed => { if (changed) synced(true); else if (tab === 'me' && !playing) { acctRows(); remindDraw(); } };
 Cloud.failed = () => toast('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง');
 Cloud.expired = () => toast('บัญชีหลุดจากระบบแล้ว เข้าใหม่ได้ที่หน้าผลเรียน ความก้าวหน้ายังอยู่ในเครื่อง');
 // บนเว็บรอให้รู้สถานะบัญชีและดึงข้อมูลเสร็จก่อนค่อยทักทาย
-if (Cloud.on) Cloud.start().then(() => { Pwa.settle(); setTimeout(() => { if (Cloud.fresh && Cloud.state === 'error') toast('เข้าสู่ระบบแล้ว แต่ยังบันทึกขึ้นบัญชีไม่ได้ จะลองใหม่ให้เอง'); greetAccount() || welcome(); }, 300); });
+if (Cloud.on) Cloud.start().then(() => { Pwa.settle(); Remind.renew(); if (tab === 'review' && !playing && !sheet.open) show('review', true); setTimeout(() => { if (Cloud.fresh && Cloud.state === 'error') toast('เข้าสู่ระบบแล้ว แต่ยังบันทึกขึ้นบัญชีไม่ได้ จะลองใหม่ให้เอง'); greetAccount() || welcome(); }, 300); });
 else setTimeout(welcome, window.claude?.use ? 4000 : 300);
 Pwa.start();
 Chat.app = { todayFit, FIT, myLevel };

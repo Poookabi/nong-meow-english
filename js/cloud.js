@@ -120,6 +120,7 @@ const Cloud = {
 
   async logout() {
     await this.sync();   // ส่งของที่ค้างอยู่ก่อน
+    await Remind.off();   // เครื่องนี้ไม่ควรได้แจ้งเตือนของบัญชีที่ออกไปแล้ว
     clearTimeout(this.timer);
     const t = this.get('nguang.auth')?.access;
     this.put('nguang.auth', null); this.state = 'idle';
